@@ -78,7 +78,9 @@ public final class EnderChestSafetyGameTest {
   private static final int STEPS = 6000;
   private static final long SEED = 20261102L;
   private static final int OPERATIONS = 4;
-  private static final int NONE = -1;
+
+  /** About how many window slots a random drag or Shift + double click lists. */
+  private static final int RANDOM_CELLS = 3;
 
   /** Every item the random sequences move. */
   private static final List<Item> COUNTED =
@@ -919,17 +921,49 @@ public final class EnderChestSafetyGameTest {
   private static String randomWindowClick(
       Random random, ServerPlayer player, List<PinnedWindowClickPayload.Level> path) {
     PinnedAction action = PinnedAction.values()[random.nextInt(PinnedAction.values().length)];
+    if (action == PinnedAction.THROW) {
+      // Throwing drops items on purpose: the count would miss them.
+      action = PinnedAction.PICKUP;
+    }
     int slot = random.nextInt(CHEST_SLOTS);
     int button = PinnedAction.PRIMARY_BUTTON;
-    if (action == PinnedAction.PICKUP) {
+    List<Integer> cells = List.of();
+    if (action == PinnedAction.PICKUP
+        || action == PinnedAction.STACKED_ON_OTHER
+        || action == PinnedAction.MOVE_ALL
+        || action == PinnedAction.DISTRIBUTE) {
       button = random.nextBoolean() ? PinnedAction.PRIMARY_BUTTON : PinnedAction.SECONDARY_BUTTON;
     } else if (action == PinnedAction.QUICK_MOVE_IN) {
       slot = random.nextInt(player.containerMenu.slots.size());
     } else if (action == PinnedAction.SWAP) {
       button = random.nextInt(PinnedAction.HOTBAR_SLOTS);
     }
-    boolean applied = windowClick(player, path, action, slot, button);
-    return action + " window " + path + " slot " + slot + " button " + button + " " + applied;
+    if (action == PinnedAction.DISTRIBUTE || action == PinnedAction.QUICK_MOVE_ALL) {
+      List<Integer> picked = new ArrayList<>();
+      for (int cell = 0; cell < CHEST_SLOTS; cell++) {
+        if (random.nextInt(CHEST_SLOTS) < RANDOM_CELLS) {
+          picked.add(cell);
+        }
+      }
+      cells = picked.isEmpty() ? List.of(slot) : List.copyOf(picked);
+    }
+    boolean applied =
+        PinnedWindowClicks.apply(
+            player,
+            new PinnedWindowClickPayload(
+                CONTAINER_ID, path, action, slot, button, StorageGrid.NO_ITEM, cells),
+            ServerPolicy.UNRESTRICTED);
+    return action
+        + " window "
+        + path
+        + " slot "
+        + slot
+        + " button "
+        + button
+        + " cells "
+        + cells
+        + " "
+        + applied;
   }
 
   /** A path to a random container item, from a random menu slot, or null when there is none. */

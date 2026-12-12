@@ -2,6 +2,7 @@ package com.einsteinmods.shulkertoolkit.pick;
 
 import com.einsteinmods.shulkertoolkit.core.CraftScope;
 import com.einsteinmods.shulkertoolkit.core.PickPlanner;
+import com.einsteinmods.shulkertoolkit.core.PickupStorage;
 import com.einsteinmods.shulkertoolkit.core.StorageSource;
 import com.einsteinmods.shulkertoolkit.server.EnderChestSync;
 import com.einsteinmods.shulkertoolkit.transfer.StorageKind;
@@ -26,7 +27,8 @@ import org.jspecify.annotations.Nullable;
  * and, while an ender chest item is in those slots, the ender chest's loose items, its boxes and
  * bundles and the bundles inside its boxes. Crafting from boxes, the pick from boxes and
  * Litematica's material list read through this one class, so counting and taking see the same items
- * with the same rules. Reads are side-agnostic; {@link #take} changes the player's items (server).
+ * with the same rules. Reads are side-agnostic; {@link #take} and {@link #store} change the
+ * player's items (server).
  *
  * <p>Only editable containers count, as clicks edit them ({@link StorageKind#allowModification}): a
  * box stacked with others, a box with more than 27 slots or a bundle stacked or with an invalid
@@ -153,6 +155,66 @@ public final class DepthStorage {
   }
 
   /**
+   * The kind of container {@code source} holds now ({@link StorageKind#SHULKER_BOX} or {@link
+   * StorageKind#BUNDLE}), or null for a loose ender chest item or no editable container. Recorded
+   * on a take so {@link #store} only gives back to the same kind of container.
+   */
+  public @Nullable StorageKind containerKind(int source) {
+    read(source);
+    if (readBox != null) {
+      return StorageKind.SHULKER_BOX;
+    }
+    return readBundle != null ? StorageKind.BUNDLE : null;
+  }
+
+  /**
+   * The reverse of {@link #take}: moves up to {@code amount} of {@code stack} into {@code source}
+   * when it still holds a container of {@code kind} (null: the loose ender chest slot, empty or
+   * holding the same item) with room, and shrinks {@code stack} by what went in. Shulker boxes fill
+   * slots holding the item first ({@link BoxContents#store}), bundles take what their weight allows
+   * (vanilla {@code BundleContents.Mutable#tryInsert}); neither takes an item vanilla keeps out of
+   * containers ({@code Item#canFitInsideContainerItems}), the ender chest takes anything. Nothing
+   * goes to a source beyond {@link #sources} (out of this scope's reach). Writes the chain back in
+   * place and marks and sends an ender chest change, as {@link #take}.
+   *
+   * @return items stored
+   */
+  public int store(int source, @Nullable StorageKind kind, ItemStack stack, int amount) {
+    if (source >= sources) {
+      return 0;
+    }
+    read(source);
+    StorageSource sourceKind = StorageSource.of(source);
+    int rootSlot = sourceKind.rootSlot(source);
+    ItemStack portion = stack.copyWithCount(Math.min(amount, stack.getCount()));
+    int stored = 0;
+    if (sourceKind == StorageSource.ENDER_CHEST_ITEM) {
+      stored = storeLoose(rootSlot, portion);
+    } else if (portion.getItem().canFitInsideContainerItems()) {
+      ItemStack root = rootStack(sourceKind, rootSlot);
+      if (kind == StorageKind.SHULKER_BOX && readBox != null) {
+        stored =
+            BoxContents.store(
+                root, portion, portion.getComponentsPatch(), StorageKind.maxCount(portion));
+      } else if (kind == StorageKind.BUNDLE && readBundle != null) {
+        stored = storeInBundle(root, sourceKind.boxSlot(source), portion);
+      }
+    }
+    readSource = NO_SOURCE;
+    boxRootKey = NO_SOURCE;
+    if (stored > 0) {
+      stack.shrink(stored);
+      if (sourceKind.inEnderChest()) {
+        enderChest.setChanged();
+        if (player instanceof ServerPlayer serverPlayer) {
+          EnderChestSync.sendSlot(serverPlayer, rootSlot);
+        }
+      }
+    }
+    return stored;
+  }
+
+  /**
    * Whether an ender chest item is in inventory slots 0-35 (a stack too: its contents live in the
    * player); the ender chest is read only then.
    */
@@ -242,6 +304,57 @@ public final class DepthStorage {
       BoxContents.setSlots(root, updatedSlots);
     }
     return wanted.createStack(takenTotal);
+  }
+
+  /** Puts {@code portion} in an ender chest slot that is empty or holds the same item. */
+  private int storeLoose(int slot, ItemStack portion) {
+    ItemStack current = enderChest.getItem(slot);
+    if (current.isEmpty()) {
+      int stored = Math.min(portion.getCount(), enderChest.getMaxStackSize(portion));
+      enderChest.setItem(slot, portion.copyWithCount(stored));
+      return stored;
+    }
+    if (!ItemStack.isSameItemSameComponents(current, portion)) {
+      return 0;
+    }
+    int stored =
+        PickupStorage.addable(
+            current.getCount(), enderChest.getMaxStackSize(current), portion.getCount());
+    current.grow(stored);
+    return stored;
+  }
+
+  /**
+   * Inserts {@code portion} into a bundle in an inventory or ender chest slot ({@code boxSlot} is
+   * {@link StorageSource#NO_BOX_SLOT}) or in a slot of the box there, as vanilla inserts into a
+   * bundle; shrinks {@code portion}.
+   */
+  private static int storeInBundle(ItemStack root, int boxSlot, ItemStack portion) {
+    if (boxSlot == StorageSource.NO_BOX_SLOT) {
+      return insertIntoBundle(root, portion);
+    }
+    List<Optional<ItemStackTemplate>> slots = BoxContents.slotsOf(root);
+    if (slots == null) {
+      return 0;
+    }
+    ItemStack bundle = slots.get(boxSlot).orElseThrow().create();
+    int stored = insertIntoBundle(bundle, portion);
+    if (stored > 0) {
+      List<Optional<ItemStackTemplate>> updatedSlots = new ArrayList<>(slots);
+      updatedSlots.set(boxSlot, Optional.of(ItemStackTemplate.fromNonEmptyStack(bundle)));
+      BoxContents.setSlots(root, updatedSlots);
+    }
+    return stored;
+  }
+
+  private static int insertIntoBundle(ItemStack bundle, ItemStack portion) {
+    BundleContents.Mutable contents =
+        bundle.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).asMutable();
+    int stored = contents.tryInsert(portion);
+    if (stored > 0) {
+      bundle.set(DataComponents.BUNDLE_CONTENTS, contents.toImmutable());
+    }
+    return stored;
   }
 
   /** The slots of a single shulker box with at most 27 slots, or null. */

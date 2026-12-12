@@ -322,7 +322,8 @@ public final class EmptyBoxTooltipClientGameTest implements FabricClientGameTest
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
-        preferences.showEmptyBoxes());
+        preferences.showEmptyBoxes(),
+        preferences.windowButtons());
   }
 
   /** {@code preferences} with the two interaction options as given. */
@@ -350,7 +351,8 @@ public final class EmptyBoxTooltipClientGameTest implements FabricClientGameTest
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
-        preferences.showEmptyBoxes());
+        preferences.showEmptyBoxes(),
+        preferences.windowButtons());
   }
 
   private static void expect(boolean condition, String message) {

@@ -42,6 +42,8 @@ import com.einsteinmods.shulkertoolkit.core.PlayerPreferences;
  * @param maxPinnedWindows how many windows may be pinned at once ({@link #MIN_PINNED_WINDOWS} to
  *     {@link #MAX_PINNED_WINDOWS})
  * @param showEmptyBoxes an empty shulker box or ender chest still shows its (empty) grid
+ * @param windowButtons pinned windows show their sort, stack in and move all buttons (off by
+ *     default)
  */
 public record ClientPreferences(
     ShowMode itemStorageTooltip,
@@ -65,7 +67,8 @@ public record ClientPreferences(
     boolean pinnedWindows,
     boolean pinnedWindowSounds,
     int maxPinnedWindows,
-    boolean showEmptyBoxes) {
+    boolean showEmptyBoxes,
+    boolean windowButtons) {
   public static final int MIN_PINNED_WINDOWS = 1;
   public static final int MAX_PINNED_WINDOWS = PinnedPaths.MAX_DEPTH;
   public static final int DEFAULT_MAX_PINNED_WINDOWS = 3;
@@ -93,6 +96,7 @@ public record ClientPreferences(
           true,
           true,
           DEFAULT_MAX_PINNED_WINDOWS,
+          false,
           false);
 
   public ClientPreferences withPickMode(PickMode newPickMode) {
@@ -118,7 +122,8 @@ public record ClientPreferences(
         pinnedWindows,
         pinnedWindowSounds,
         maxPinnedWindows,
-        showEmptyBoxes);
+        showEmptyBoxes,
+        windowButtons);
   }
 
   public ClientPreferences withAutoRefill(boolean newAutoRefill) {
@@ -144,7 +149,8 @@ public record ClientPreferences(
         pinnedWindows,
         pinnedWindowSounds,
         maxPinnedWindows,
-        showEmptyBoxes);
+        showEmptyBoxes,
+        windowButtons);
   }
 
   public ClientPreferences withShowEmptyBoxes(boolean newShowEmptyBoxes) {
@@ -170,7 +176,8 @@ public record ClientPreferences(
         pinnedWindows,
         pinnedWindowSounds,
         maxPinnedWindows,
-        newShowEmptyBoxes);
+        newShowEmptyBoxes,
+        windowButtons);
   }
 
   public PlayerPreferences toPlayer() {

@@ -344,18 +344,18 @@ public final class CraftFromBoxesGameTest {
     helper.succeed();
   }
 
-  private static ServerPlayer player(GameTestHelper helper, CraftDepth depth) {
+  static ServerPlayer player(GameTestHelper helper, CraftDepth depth) {
     return ShulkerFixtures.player(
         helper,
         GameType.SURVIVAL,
         new PlayerPreferences(PickMode.DEFAULT, true, false, false, false, true, depth));
   }
 
-  private static ItemStack planksBox() {
+  static ItemStack planksBox() {
     return ShulkerFixtures.box(new ItemStack(Items.OAK_PLANKS, STORED_PLANKS));
   }
 
-  private static ItemStack planksBundle() {
+  static ItemStack planksBundle() {
     ItemStack bundle = new ItemStack(Items.BUNDLE);
     bundle.set(
         DataComponents.BUNDLE_CONTENTS,

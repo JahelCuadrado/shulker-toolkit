@@ -27,9 +27,17 @@ import net.minecraft.world.item.Item;
  * @param button the mouse button ({@code PICKUP}) or the hotbar slot ({@code SWAP})
  * @param selected the client's selection inside the clicked slot's item, for a right click that
  *     works on its contents ({@code StorageGrid.NO_ITEM}: none)
+ * @param cells the window slots of {@link PinnedAction#DISTRIBUTE} and {@link
+ *     PinnedAction#QUICK_MOVE_ALL} in order, up to {@link PinnedAction#MAX_CELLS}; empty otherwise
  */
 public record PinnedWindowClickPayload(
-    int containerId, List<Level> levels, PinnedAction action, int slot, int button, int selected)
+    int containerId,
+    List<Level> levels,
+    PinnedAction action,
+    int slot,
+    int button,
+    int selected,
+    List<Integer> cells)
     implements CustomPacketPayload {
   public static final Type<PinnedWindowClickPayload> TYPE =
       new Type<>(ShulkerToolkit.id("pinned_window_click"));
@@ -54,6 +62,17 @@ public record PinnedWindowClickPayload(
     this(containerId, levels, action, slot, button, StorageGrid.NO_ITEM);
   }
 
+  /** A click on one slot, without a list of cells. */
+  public PinnedWindowClickPayload(
+      int containerId,
+      List<Level> levels,
+      PinnedAction action,
+      int slot,
+      int button,
+      int selected) {
+    this(containerId, levels, action, slot, button, selected, List.of());
+  }
+
   @Override
   public Type<PinnedWindowClickPayload> type() {
     return TYPE;
@@ -70,6 +89,10 @@ public record PinnedWindowClickPayload(
     buffer.writeVarInt(payload.slot());
     buffer.writeVarInt(payload.button());
     buffer.writeVarInt(payload.selected());
+    buffer.writeByte(payload.cells().size());
+    for (int cell : payload.cells()) {
+      buffer.writeVarInt(cell);
+    }
   }
 
   private static PinnedWindowClickPayload read(RegistryFriendlyByteBuf buffer) {
@@ -87,12 +110,18 @@ public record PinnedWindowClickPayload(
     if (action == null) {
       throw new DecoderException("Unknown pinned window action " + actionId);
     }
+    int slot = buffer.readVarInt();
+    int button = buffer.readVarInt();
+    int selected = buffer.readVarInt();
+    int cellCount = buffer.readUnsignedByte();
+    if (cellCount > PinnedAction.MAX_CELLS) {
+      throw new DecoderException("Pinned window click on " + cellCount + " cells");
+    }
+    List<Integer> cells = new ArrayList<>(cellCount);
+    for (int cell = 0; cell < cellCount; cell++) {
+      cells.add(buffer.readVarInt());
+    }
     return new PinnedWindowClickPayload(
-        containerId,
-        List.copyOf(levels),
-        action,
-        buffer.readVarInt(),
-        buffer.readVarInt(),
-        buffer.readVarInt());
+        containerId, List.copyOf(levels), action, slot, button, selected, List.copyOf(cells));
   }
 }

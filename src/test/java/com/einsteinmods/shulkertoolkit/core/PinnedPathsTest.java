@@ -53,5 +53,12 @@ class PinnedPathsTest {
     assertTrue(PinnedAction.SWAP.accepts(8));
     assertTrue(PinnedAction.SWAP.accepts(PinnedAction.OFFHAND_BUTTON));
     assertFalse(PinnedAction.SWAP.accepts(PinnedAction.HOTBAR_SLOTS));
+    assertTrue(PinnedAction.DISTRIBUTE.accepts(PinnedAction.CLONE_BUTTON));
+    assertFalse(PinnedAction.DISTRIBUTE.accepts(PinnedAction.CLONE_BUTTON + 1));
+    assertTrue(PinnedAction.THROW.accepts(PinnedAction.SECONDARY_BUTTON));
+    assertTrue(PinnedAction.MOVE_ALL.accepts(PinnedAction.SECONDARY_BUTTON));
+    assertTrue(PinnedAction.STACKED_ON_OTHER.accepts(PinnedAction.SECONDARY_BUTTON));
+    assertFalse(PinnedAction.SORT.accepts(PinnedAction.SECONDARY_BUTTON));
+    assertFalse(PinnedAction.PICKUP_ALL.accepts(PinnedAction.SECONDARY_BUTTON));
   }
 }

@@ -236,8 +236,15 @@ public enum StorageKind implements StorageStacking.Layout {
       case SHULKER_BOX ->
           stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(stacksOf(slots)));
       case ENDER_CHEST -> {
-        SimpleContainer container = player.getEnderChestInventory();
         List<ItemStack> stacks = stacksOf(slots);
+        List<ItemStack> staged = StorageStates.of(player).stagedEnder();
+        if (staged != null) {
+          for (int slot = 0; slot < stacks.size(); slot++) {
+            staged.set(slot, stacks.get(slot));
+          }
+          return;
+        }
+        SimpleContainer container = player.getEnderChestInventory();
         for (int slot = 0; slot < stacks.size(); slot++) {
           if (!ItemStack.matches(container.getItem(slot), stacks.get(slot))) {
             container.setItem(slot, stacks.get(slot));
@@ -273,7 +280,10 @@ public enum StorageKind implements StorageStacking.Layout {
     }
   }
 
-  /** Every slot's stack (empty ones too); live for the ender chest, copies otherwise. */
+  /**
+   * Every slot's stack (empty ones too); live for the ender chest (or its staged copies, see {@link
+   * StorageStates.State#stagedEnder}), copies otherwise.
+   */
   public List<ItemStack> items(ItemStack stack, Player player) {
     return switch (this) {
       case SHULKER_BOX -> {
@@ -281,7 +291,10 @@ public enum StorageKind implements StorageStacking.Layout {
         stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(slots);
         yield slots;
       }
-      case ENDER_CHEST -> player.getEnderChestInventory().getItems();
+      case ENDER_CHEST -> {
+        List<ItemStack> staged = StorageStates.of(player).stagedEnder();
+        yield staged != null ? staged : player.getEnderChestInventory().getItems();
+      }
       case BUNDLE -> {
         BundleContents contents =
             stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY);

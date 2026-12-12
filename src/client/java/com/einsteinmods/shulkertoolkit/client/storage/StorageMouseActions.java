@@ -184,7 +184,7 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     if (kind != null && matches(stack) && kind.allowModification(stack)) {
       Slot slot = access.shulkertoolkit$slotAt(event.x(), event.y());
       if (slot != null) {
-        clickAction = dragAction(event.button(), slot, kind, stack, player);
+        clickAction = dragAction(event.button(), slot.getItem(), kind, stack, player);
         return clickAction != null;
       }
     }
@@ -233,7 +233,7 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     if (slot == null || !screen.getMenu().canDragTo(slot) || allDraggingSlots.contains(slot)) {
       return false;
     }
-    if (dragApplies(clickAction, slot, kind, stack, player)) {
+    if (dragApplies(clickAction, slot.getItem(), kind, stack, player)) {
       clickedDraggingSlots.add(slot);
       access.shulkertoolkit$slotClicked(
           slot,
@@ -354,9 +354,12 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     allDraggingSlots.clear();
   }
 
-  /** What a press starts: the scheme's button, or for a single right button the slot's need. */
-  private @Nullable ClickAction dragAction(
-      int button, Slot slot, StorageKind kind, ItemStack stack, LocalPlayer player) {
+  /**
+   * What a press starts on a slot holding {@code other}: the scheme's button, or for a single right
+   * button the slot's need. Also for pinned window slots ({@link PinnedWindowGestures}).
+   */
+  static @Nullable ClickAction dragAction(
+      int button, ItemStack other, StorageKind kind, ItemStack stack, LocalPlayer player) {
     ClickScheme scheme =
         StorageInput.singleItemMovement()
             ? ClickScheme.SPLIT_INPUT
@@ -371,20 +374,20 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     if (button != InputConstants.MOUSE_BUTTON_RIGHT) {
       return null;
     }
-    if (StorageClicks.extractsTo(kind, stack, slot, player)) {
+    if (StorageClicks.extractsTo(kind, stack, other, player)) {
       return ClickAction.SECONDARY;
     }
-    return StorageClicks.insertsFrom(kind, stack, slot, player) ? ClickAction.PRIMARY : null;
+    return StorageClicks.insertsFrom(kind, stack, other, player) ? ClickAction.PRIMARY : null;
   }
 
-  private static boolean dragApplies(
-      ClickAction action, Slot slot, StorageKind kind, ItemStack stack, LocalPlayer player) {
+  /** Whether a drag doing {@code action} clicks a slot holding {@code other}. */
+  static boolean dragApplies(
+      ClickAction action, ItemStack other, StorageKind kind, ItemStack stack, LocalPlayer player) {
     if (action == ClickAction.PRIMARY) {
-      return StorageClicks.insertsFrom(kind, stack, slot, player);
+      return StorageClicks.insertsFrom(kind, stack, other, player);
     }
-    return StorageClicks.extractsTo(kind, stack, slot, player)
-        || (StorageInput.singleItemMovement()
-            && kind.hasAnyOf(stack, slot.getItem(), player, true));
+    return StorageClicks.extractsTo(kind, stack, other, player)
+        || (StorageInput.singleItemMovement() && kind.hasAnyOf(stack, other, player, true));
   }
 
   /**

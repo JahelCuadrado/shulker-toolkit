@@ -72,14 +72,15 @@ public final class CraftFromBoxes {
   /**
    * Hook for the start of {@code ServerPlaceRecipe#moveItemToGrid}: when no loose stack holds the
    * ingredient, takes it from a box and puts it in {@code target} as vanilla does with a loose
-   * stack (set when empty, grown otherwise).
+   * stack (set when empty, grown otherwise). What it takes goes back to its container when the grid
+   * is emptied ({@link CraftLeftovers}).
    *
    * @return what vanilla would return (the count still to move), or {@link #NOT_HANDLED} to run
    *     vanilla, which also covers "nothing found"
    */
   public static int moveFromBoxes(Inventory inventory, Slot target, Holder<Item> item, int count) {
     Player player = inventory.player;
-    if (!(player.containerMenu instanceof AbstractCraftingMenu)) {
+    if (!(player.containerMenu instanceof CraftLedgerHolder menu)) {
       return NOT_HANDLED;
     }
     CraftScope scope = scopeFor(player);
@@ -87,7 +88,7 @@ public final class CraftFromBoxes {
     if (scope == null || inventory.findSlotMatchingCraftingIngredient(item, existing) != NO_SLOT) {
       return NOT_HANDLED;
     }
-    ItemStack taken = BoxIngredients.take(player, scope, item, existing, count);
+    ItemStack taken = BoxIngredients.take(player, scope, item, existing, count, menu);
     if (taken.isEmpty()) {
       return NOT_HANDLED;
     }
@@ -109,7 +110,7 @@ public final class CraftFromBoxes {
         policy.allowEnderPreview());
   }
 
-  private static @Nullable CraftScope scopeFor(Player player) {
+  static @Nullable CraftScope scopeFor(Player player) {
     if (player.level().isClientSide()) {
       return clientScope.get();
     }

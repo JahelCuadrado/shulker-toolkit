@@ -34,6 +34,31 @@ import org.jspecify.annotations.Nullable;
 final class PinnedWindow {
   static final int NO_CELL = -1;
 
+  /** The title row buttons, right to left from the move all one ({@code PinnedWindows} acts). */
+  static final int NO_BUTTON = -1;
+
+  static final int BUTTON_SORT = 0;
+  static final int BUTTON_STACK_IN = 1;
+  static final int BUTTON_MOVE_ALL = 2;
+  private static final int BUTTON_COUNT = 3;
+
+  /** Buttons inside the title row (rows 0-16), rows 2-15, clear of the slots below it. */
+  private static final int BUTTON_SIZE = TitleButtonPainter.SIZE;
+
+  private static final int BUTTON_GAP = 1;
+  private static final int BUTTON_TOP = 2;
+
+  /**
+   * Each button's glyph as rectangles (left, top, right, bottom) in its 8x8 box ({@link
+   * TitleButtonPainter}). Sort: three shrinking bars; stack in: a plus; move all: an arrow down (to
+   * the inventory), or up with Shift (into the window).
+   */
+  private static final int[] SORT_GLYPH = {0, 1, 8, 2, 0, 3, 6, 4, 0, 5, 4, 6};
+
+  private static final int[] STACK_IN_GLYPH = {3, 1, 5, 7, 1, 3, 7, 5};
+  private static final int[] MOVE_OUT_GLYPH = {3, 1, 5, 4, 1, 4, 7, 5, 2, 5, 6, 6, 3, 6, 5, 7};
+  private static final int[] MOVE_IN_GLYPH = {3, 1, 5, 2, 2, 2, 6, 3, 1, 3, 7, 4, 3, 4, 5, 7};
+
   /** Vanilla {@code AbstractContainerScreen} title position and colour. */
   private static final int TITLE_X = 8;
 
@@ -45,8 +70,15 @@ final class PinnedWindow {
   /** Narrowest bundle window: room for a short title. */
   private static final int BUNDLE_MIN_COLUMNS = 4;
 
-  /** Item inset in a slot. */
+  /** Item inset in a slot, and an item's size. */
   private static final int ITEM_INSET = 1;
+
+  private static final int ITEM_SIZE = 16;
+
+  /**
+   * Vanilla's veil over a slot a quick craft fills ({@code AbstractContainerScreen#extractSlot}).
+   */
+  private static final int QUICK_CRAFT_FILL = 0x80FFFFFF;
 
   /** Vanilla hovered-slot sprites ({@code AbstractContainerScreen}). */
   private static final Identifier HIGHLIGHT_BACK =
@@ -77,6 +109,7 @@ final class PinnedWindow {
   private @Nullable BundleGridTooltip bundle;
   private @Nullable Component titleSource;
   private FormattedCharSequence title = FormattedCharSequence.EMPTY;
+  private int titleWidth;
   private int x;
   private int y;
   private boolean visible;
@@ -123,6 +156,16 @@ final class PinnedWindow {
     return levels[depth - 1].stack;
   }
 
+  /** Whether the path passes through the ender chest (its own window or an item inside it). */
+  boolean throughEnderChest() {
+    for (Level level : levels) {
+      if (level.kind == StorageKind.ENDER_CHEST) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** The item found at path level {@code level} this frame. */
   ItemStack stackAtLevel(int level) {
     return levels[level].stack;
@@ -146,6 +189,14 @@ final class PinnedWindow {
       }
     }
     return false;
+  }
+
+  /**
+   * Whether {@code stack} may go into a slot of this window, as {@code PinnedWindowEdit#mayPlace}:
+   * an ender chest takes anything, a shulker box or bundle what fits inside container items.
+   */
+  boolean mayPlace(ItemStack stack) {
+    return kind == StorageKind.ENDER_CHEST || stack.getItem().canFitInsideContainerItems();
   }
 
   boolean visible() {
@@ -280,6 +331,59 @@ final class PinnedWindow {
     return List.copyOf(payloadLevels);
   }
 
+  /**
+   * The title row button at the point, or {@link #NO_BUTTON}; divides by the scale as {@link
+   * #cellAt}. A few comparisons, no allocation.
+   */
+  int buttonAt(Font font, double screenX, double screenY) {
+    double mouseX = screenX / scale;
+    double mouseY = screenY / scale;
+    if (!containsLocal(font, mouseX, mouseY)
+        || mouseY < y + BUTTON_TOP
+        || mouseY >= y + BUTTON_TOP + BUTTON_SIZE) {
+      return NO_BUTTON;
+    }
+    for (int button = firstButton(); button < BUTTON_COUNT; button++) {
+      int left = buttonLeft(font, button);
+      if (mouseX >= left && mouseX < left + BUTTON_SIZE) {
+        return button;
+      }
+    }
+    return NO_BUTTON;
+  }
+
+  /**
+   * Draws the title row buttons in the window's panel colour ({@link TitleButtonPainter}), {@code
+   * hovered} highlighted; {@code moveIn} turns the move all arrow into the window. No allocation.
+   */
+  void extractButtons(GuiGraphicsExtractor graphics, Font font, int hovered, boolean moveIn) {
+    int top = y + BUTTON_TOP;
+    int tint = StorageTooltips.panelColor(kind, stack());
+    for (int button = firstButton(); button < BUTTON_COUNT; button++) {
+      int left = buttonLeft(font, button);
+      int[] glyph =
+          switch (button) {
+            case BUTTON_SORT -> SORT_GLYPH;
+            case BUTTON_STACK_IN -> STACK_IN_GLYPH;
+            default -> moveIn ? MOVE_IN_GLYPH : MOVE_OUT_GLYPH;
+          };
+      TitleButtonPainter.paint(graphics, left, top, glyph, tint, button == hovered);
+    }
+  }
+
+  /** Bundles have no sort button: their order is the order they give items back. */
+  private int firstButton() {
+    return kind == StorageKind.BUNDLE ? BUTTON_STACK_IN : BUTTON_SORT;
+  }
+
+  private int buttonLeft(Font font, int button) {
+    return x
+        + width(font)
+        - ContainerTooltip.BORDER
+        - (BUTTON_COUNT - button) * (BUTTON_SIZE + BUTTON_GAP)
+        + BUTTON_GAP;
+  }
+
   /** Draws the window; {@code hoveredCell} gets vanilla's hovered-slot highlight. */
   void extract(GuiGraphicsExtractor graphics, Font font, int hoveredCell) {
     int tint = StorageTooltips.panelColor(kind, stack());
@@ -302,19 +406,35 @@ final class PinnedWindow {
     if (hoveredCell != NO_CELL) {
       extractHighlight(graphics, HIGHLIGHT_BACK, hoveredCell);
     }
+    int dragged = PinnedWindowGestures.highlightCount(this);
+    for (int index = 0; index < dragged; index++) {
+      extractHighlight(graphics, HIGHLIGHT_BACK, PinnedWindowGestures.highlightCell(index));
+    }
     List<ItemStack> slots = slots();
     int cells = Math.min(slots.size(), StorageGrid.CONTAINER_COLUMNS * rows());
+    boolean previewing = PinnedWindowGestures.previewing(this);
     for (int cell = 0; cell < cells; cell++) {
       ItemStack item = slots.get(cell);
+      String label = null;
+      int itemX = itemX(cell);
+      int itemY = itemY(cell);
+      ItemStack preview = previewing ? PinnedWindowGestures.preview(cell) : null;
+      if (preview != null) {
+        // Vanilla AbstractContainerScreen#extractSlot during a quick craft.
+        graphics.fill(itemX, itemY, itemX + ITEM_SIZE, itemY + ITEM_SIZE, QUICK_CRAFT_FILL);
+        item = preview;
+        label = PinnedWindowGestures.label(cell);
+      }
       if (!item.isEmpty()) {
-        int itemX = itemX(cell);
-        int itemY = itemY(cell);
         graphics.item(item, itemX, itemY, cell);
-        graphics.itemDecorations(font, item, itemX, itemY);
+        graphics.itemDecorations(font, item, itemX, itemY, label);
       }
     }
     if (hoveredCell != NO_CELL) {
       extractHighlight(graphics, HIGHLIGHT_FRONT, hoveredCell);
+    }
+    for (int index = 0; index < dragged; index++) {
+      extractHighlight(graphics, HIGHLIGHT_FRONT, PinnedWindowGestures.highlightCell(index));
     }
   }
 
@@ -353,14 +473,20 @@ final class PinnedWindow {
         HIGHLIGHT_SIZE);
   }
 
-  /** The title (the item's name, cut to the window), rebuilt only when the name changes. */
+  /**
+   * The title (the item's name, cut to the window and clear of the buttons), rebuilt only when the
+   * name or the room for it changes.
+   */
   private FormattedCharSequence title(Font font) {
     Component name = stack().getHoverName();
-    if (name != titleSource) {
+    int room = width(font) - 2 * TITLE_X;
+    if (StorageInput.preferences().windowButtons()) {
+      room -= (BUTTON_COUNT - firstButton()) * (BUTTON_SIZE + BUTTON_GAP);
+    }
+    if (name != titleSource || room != titleWidth) {
       titleSource = name;
-      title =
-          Language.getInstance()
-              .getVisualOrder(font.substrByWidth(name, width(font) - 2 * TITLE_X));
+      titleWidth = room;
+      title = Language.getInstance().getVisualOrder(font.substrByWidth(name, room));
     }
     return title;
   }

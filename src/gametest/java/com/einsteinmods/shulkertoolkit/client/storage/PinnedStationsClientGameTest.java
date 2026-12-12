@@ -1,7 +1,11 @@
 package com.einsteinmods.shulkertoolkit.client.storage;
 
+import com.einsteinmods.shulkertoolkit.client.ClientShulkerState;
+import com.einsteinmods.shulkertoolkit.client.ShulkerToolkitClient;
+import com.einsteinmods.shulkertoolkit.client.config.ClientPreferences;
 import com.einsteinmods.shulkertoolkit.client.mixin.AbstractContainerScreenAccessor;
 import com.einsteinmods.shulkertoolkit.core.PinnedLayout;
+import com.einsteinmods.shulkertoolkit.core.StorageGrid;
 import com.einsteinmods.shulkertoolkit.transfer.StorageKind;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
@@ -30,6 +34,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -59,7 +64,18 @@ public final class PinnedStationsClientGameTest implements FabricClientGameTest 
   private static final int FIRST_CELL = 0;
   private static final int SECOND_CELL = 1;
   private static final int HALF_SLOT = 8;
+  private static final int STONE_COUNT = 5;
+
+  /** {@code PinnedWindow}'s title row buttons. */
+  private static final int BUTTONS = 3;
+
+  private static final int BUTTON_SIZE = 14;
+  private static final int BUTTON_STEP = 15;
+  private static final int BUTTON_TOP = 2;
   private static final int SERVER_TIMEOUT_TICKS = 40;
+
+  /** Blocks around the player searched for a dropped item. */
+  private static final double DROP_SEARCH_RADIUS = 8;
 
   /** Longer than {@code PinnedWindows#SWITCH_MILLIS} (one second). */
   private static final int SWITCH_WAIT_TICKS = 30;
@@ -104,6 +120,17 @@ public final class PinnedStationsClientGameTest implements FabricClientGameTest 
       giveBox(server);
       anvilNameKeepsItsKeys(context, server);
       close(context, server);
+
+      ClientShulkerState state = ShulkerToolkitClient.state();
+      ClientPreferences original = context.computeOnClient(mc -> state.preferences());
+      try {
+        context.runOnClient(mc -> state.update(withWindowButtons(original)));
+        sortButtonSortsTheBox(context, server);
+      } finally {
+        context.runOnClient(mc -> state.update(original));
+      }
+
+      secondButtonKeepsTheCursorStack(context, server);
 
       craftingLikeHandyTables(context, server);
 
@@ -177,6 +204,100 @@ public final class PinnedStationsClientGameTest implements FabricClientGameTest 
         server.computeOnServer(
             minecraftServer -> boxSlots(player(minecraftServer)).get(SECOND_CELL).is(Items.DIRT)),
         name + ": the window moves items");
+  }
+
+  /** The sort button in the window's title merges the dirt and puts the stone first. */
+  private static void sortButtonSortsTheBox(
+      ClientGameTestContext context, TestServerContext server) {
+    server.runOnServer(
+        minecraftServer -> {
+          ItemStack box = new ItemStack(Items.SHULKER_BOX);
+          box.set(
+              DataComponents.CONTAINER,
+              ItemContainerContents.fromItems(
+                  List.of(
+                      new ItemStack(Items.DIRT, DIRT_COUNT),
+                      ItemStack.EMPTY,
+                      new ItemStack(Items.STONE, STONE_COUNT),
+                      new ItemStack(Items.DIRT, DIRT_COUNT))));
+          ServerPlayer player = player(minecraftServer);
+          player.getInventory().clearContent();
+          player.getInventory().setItem(BOX_INVENTORY_SLOT, box);
+        });
+    Station station = STATIONS.getFirst();
+    openBlock(context, server, station);
+    middleClickBoxSlot(context);
+    expect(context.computeOnClient(PinnedStationsClientGameTest::boxPinned), "sort: pinned");
+
+    context.takeScreenshot("pinned-window-buttons");
+    double[] at = context.computeOnClient(PinnedStationsClientGameTest::sortButtonCentre);
+    context.getInput().setCursorPos(at[0], at[1]);
+    context.waitTick();
+    context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    server.waitFor(
+        minecraftServer -> boxSlots(player(minecraftServer)).get(FIRST_CELL).is(Items.STONE),
+        SERVER_TIMEOUT_TICKS);
+    boolean sorted =
+        server.computeOnServer(
+            minecraftServer -> {
+              List<ItemStack> slots = boxSlots(player(minecraftServer));
+              return slots.get(FIRST_CELL).getCount() == STONE_COUNT
+                  && slots.get(SECOND_CELL).is(Items.DIRT)
+                  && slots.get(SECOND_CELL).getCount() == 2 * DIRT_COUNT
+                  && slots.subList(SECOND_CELL + 1, slots.size()).stream()
+                      .allMatch(ItemStack::isEmpty);
+            });
+    expect(sorted, "sort: the stone first, then the dirt merged into one stack");
+    close(context, server);
+  }
+
+  /**
+   * A second mouse button pressed during a window press neither restarts the gesture nor reaches
+   * the screen on its release: left press on a cell with dirt on the cursor, right press, left
+   * release, right release. No dirt may be thrown out of the screen.
+   */
+  private static void secondButtonKeepsTheCursorStack(
+      ClientGameTestContext context, TestServerContext server) {
+    giveBox(server);
+    openBlock(context, server, STATIONS.getFirst());
+    middleClickBoxSlot(context);
+    expect(context.computeOnClient(PinnedStationsClientGameTest::boxPinned), "buttons: pinned");
+    clickCell(context, FIRST_CELL);
+    server.waitFor(
+        minecraftServer -> player(minecraftServer).containerMenu.getCarried().is(Items.DIRT),
+        SERVER_TIMEOUT_TICKS);
+
+    hoverCell(context, SECOND_CELL);
+    context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTick();
+    context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+    context.waitTick();
+    context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    context.waitTick();
+    context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+    context.waitTicks(SWITCH_WAIT_TICKS);
+
+    boolean kept =
+        server.computeOnServer(
+            minecraftServer -> {
+              ServerPlayer player = player(minecraftServer);
+              int inBox =
+                  boxSlots(player).stream()
+                      .filter(stack -> stack.is(Items.DIRT))
+                      .mapToInt(ItemStack::getCount)
+                      .sum();
+              ItemStack carried = player.containerMenu.getCarried();
+              int onCursor = carried.is(Items.DIRT) ? carried.getCount() : 0;
+              boolean dropped =
+                  !player
+                      .level()
+                      .getEntitiesOfClass(
+                          ItemEntity.class, player.getBoundingBox().inflate(DROP_SEARCH_RADIUS))
+                      .isEmpty();
+              return inBox + onCursor == DIRT_COUNT && !dropped;
+            });
+    expect(kept, "buttons: the second button's release throws nothing out of the screen");
+    close(context, server);
   }
 
   private static void pinUseAndUnpin(
@@ -413,6 +534,55 @@ public final class PinnedStationsClientGameTest implements FabricClientGameTest 
         minecraft,
         left + ContainerTooltip.BORDER + cell * ContainerTooltip.SLOT + ContainerTooltip.SLOT / 2,
         top + ContainerTooltip.TITLED_TOP + ContainerTooltip.SLOT / 2);
+  }
+
+  /** The window buttons are off by default: the sort button test turns them on. */
+  private static ClientPreferences withWindowButtons(ClientPreferences preferences) {
+    return new ClientPreferences(
+        preferences.itemStorageTooltip(),
+        preferences.itemStorageColors(),
+        preferences.itemStorageHighlightSprite(),
+        preferences.verticalTooltipScrolling(),
+        preferences.iconMarker(),
+        preferences.singleItemMovement(),
+        preferences.itemHeldByCursorTooltip(),
+        preferences.controlScheme(),
+        preferences.nestedItemTooltips(),
+        preferences.bundleInteractions(),
+        preferences.enderChestInteractions(),
+        preferences.pickMode(),
+        preferences.autoRefill(),
+        preferences.litematicaAutoTakeOut(),
+        preferences.pickupOverflowToBoxes(),
+        preferences.pickupDirectToBox(),
+        preferences.craftFromBoxes(),
+        preferences.craftDepth(),
+        preferences.pinnedWindows(),
+        preferences.pinnedWindowSounds(),
+        preferences.maxPinnedWindows(),
+        preferences.showEmptyBoxes(),
+        true);
+  }
+
+  /**
+   * The sort button: first of the three 14-pixel buttons (1 apart) right-aligned in the title row,
+   * 2 below the window's top, inside its border ({@code PinnedWindow#buttonAt}).
+   */
+  private static double[] sortButtonCentre(Minecraft minecraft) {
+    AbstractContainerScreenAccessor screen = accessor(minecraft);
+    int left =
+        screen.shulkertoolkit$leftPos() + screen.shulkertoolkit$imageWidth() + PinnedLayout.GAP;
+    int top = Math.max(PinnedLayout.MARGIN, screen.shulkertoolkit$topPos());
+    int windowWidth =
+        StorageGrid.CONTAINER_COLUMNS * ContainerTooltip.SLOT + 2 * ContainerTooltip.BORDER;
+    int buttonsLeft =
+        left
+            + windowWidth
+            - ContainerTooltip.BORDER
+            - BUTTONS * BUTTON_STEP
+            + BUTTON_STEP
+            - BUTTON_SIZE;
+    return toWindow(minecraft, buttonsLeft + BUTTON_SIZE / 2, top + BUTTON_TOP + BUTTON_SIZE / 2);
   }
 
   private static double[] toWindow(Minecraft minecraft, int guiX, int guiY) {

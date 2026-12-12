@@ -141,9 +141,11 @@ public final class PickupIntoBoxes {
   /**
    * One pass over the boxes: fills those already holding the item, in slot order, and notes the
    * first other box with an empty slot, which then takes the rest (one picked-up stack always fits
-   * in one empty slot). Nothing is created unless something goes in.
+   * in one empty slot). Nothing is created unless something goes in. Also used for crafting
+   * leftovers whose own container is gone or full. The caller checks the item may go in a box
+   * ({@code Item#canFitInsideContainerItems}).
    */
-  private static void storeOverflowInBoxes(NonNullList<ItemStack> items, ItemStack picked) {
+  public static void storeOverflowInBoxes(NonNullList<ItemStack> items, ItemStack picked) {
     DataComponentPatch components = picked.getComponentsPatch();
     int maxCount = StorageKind.maxCount(picked);
     int firstWithEmptySlot = PickPlanner.NO_SLOT;

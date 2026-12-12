@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -87,7 +88,11 @@ public final class PinnedWindowClicks {
     PinnedWindowEdit edit =
         new PinnedWindowEdit(kind, kind.items(target, player), menu.getCarried());
     Commit commit = new Commit();
-    if (!edit(player, menu, root, payload, edit, commit, policy.allowTransfer())) {
+    if (payload.action() == PinnedAction.STACKED_ON_OTHER) {
+      if (!stackedOnOther(player, payload, chain, edit, commit, policy.allowTransfer())) {
+        return false;
+      }
+    } else if (!edit(player, menu, root, payload, edit, commit, policy.allowTransfer())) {
       return false;
     }
     if (edit.changed() && !writeBack(player, chain, levels, kind, target, edit, commit)) {
@@ -141,8 +146,29 @@ public final class PinnedWindowClicks {
       if (!PinnedPaths.isValidIndex(slot, edit.slots().size())) {
         return false;
       }
-      int room = inventoryRoom(player, menu, root, edit.slots().get(slot));
-      commit.toInventory = edit.takeOut(slot, room);
+      moveOut(player, menu, root, edit, List.of(slot), commit);
+      return true;
+    }
+    if (action == PinnedAction.QUICK_MOVE_ALL) {
+      if (!sameItemCells(edit, payload.cells())) {
+        return false;
+      }
+      moveOut(player, menu, root, edit, payload.cells(), commit);
+      return true;
+    }
+    if (action == PinnedAction.PICKUP_ALL) {
+      return edit.pickupAll(slot);
+    }
+    if (action == PinnedAction.THROW) {
+      if (!PinnedPaths.isValidIndex(slot, edit.slots().size())
+          || !menu.getCarried().isEmpty()
+          || !player.canDropItems()) {
+        return false;
+      }
+      ItemStack stack = edit.slots().get(slot);
+      commit.drop =
+          edit.takeOut(
+              slot, payload.button() == PinnedAction.PRIMARY_BUTTON ? 1 : stack.getCount());
       return true;
     }
     if (action == PinnedAction.QUICK_MOVE_IN) {
@@ -153,9 +179,33 @@ public final class PinnedWindowClicks {
       if (!isPlayerInventory(player, source) || source == root || !source.mayPickup(player)) {
         return false;
       }
-      commit.source = source;
-      commit.sourceTaken = edit.insert(source.getItem());
+      commit.addTake(source, edit.insert(source.getItem()));
       return true;
+    }
+    if (action == PinnedAction.SORT) {
+      return edit.sort();
+    }
+    if (action == PinnedAction.STACK_IN) {
+      insertFromInventory(player, menu, root, edit, commit, 0, true);
+      return true;
+    }
+    if (action == PinnedAction.MOVE_ALL) {
+      if (payload.button() == PinnedAction.SECONDARY_BUTTON) {
+        insertFromInventory(player, menu, root, edit, commit, Inventory.SELECTION_SIZE, false);
+        return true;
+      }
+      List<Integer> cells = new ArrayList<>(edit.slots().size());
+      for (int cell = 0; cell < edit.slots().size(); cell++) {
+        cells.add(cell);
+      }
+      moveOut(player, menu, root, edit, cells, commit);
+      return true;
+    }
+    if (action == PinnedAction.DISTRIBUTE) {
+      return edit.distribute(payload.cells(), payload.button(), player, transferAllowed);
+    }
+    if (action != PinnedAction.SWAP) {
+      return false;
     }
     int button = payload.button();
     Inventory inventory = player.getInventory();
@@ -175,6 +225,51 @@ public final class PinnedWindowClicks {
       commit.hotbarSlot = hotbarSlot;
       commit.hotbarTaken = outgoing.getCount();
     }
+    return true;
+  }
+
+  /**
+   * A container item on the cursor clicked onto a window slot ({@link
+   * PinnedWindowEdit#stackedOnOther}). An ender chest on the cursor edits staged copies of the
+   * ender inventory, committed with the click; it is refused over a window reached through the
+   * ender chest (its own window, or a box inside it), where it could move the window's own item.
+   */
+  private static boolean stackedOnOther(
+      Player player,
+      PinnedWindowClickPayload payload,
+      Chain chain,
+      PinnedWindowEdit edit,
+      Commit commit,
+      boolean transferAllowed) {
+    if (!transferAllowed) {
+      return false;
+    }
+    boolean primary = payload.button() == PinnedAction.PRIMARY_BUTTON;
+    if (StorageKind.of(edit.carried()) != StorageKind.ENDER_CHEST) {
+      return edit.stackedOnOther(
+          payload.slot(), primary, payload.selected(), player, commit.heldEffects);
+    }
+    for (StorageKind level : chain.kinds) {
+      if (level == StorageKind.ENDER_CHEST) {
+        return false;
+      }
+    }
+    List<ItemStack> live = player.getEnderChestInventory().getItems();
+    List<ItemStack> staged = new ArrayList<>(live.size());
+    for (ItemStack stack : live) {
+      staged.add(stack.copy());
+    }
+    StorageStates.State state = StorageStates.of(player);
+    state.setStagedEnder(staged);
+    try {
+      if (!edit.stackedOnOther(
+          payload.slot(), primary, payload.selected(), player, commit.heldEffects)) {
+        return false;
+      }
+    } finally {
+      state.setStagedEnder(null);
+    }
+    commit.enderSlots = staged;
     return true;
   }
 
@@ -269,33 +364,131 @@ public final class PinnedWindowClicks {
     return new BundleContents(templates);
   }
 
-  private static boolean withinWeight(BundleContents contents) {
+  /**
+   * Vanilla {@code AbstractContainerMenu#canItemQuickReplace} ignoring size: whether a drag or a
+   * double click with {@code stack} may use a slot holding {@code current}. Both sides.
+   */
+  public static boolean quickReplaces(ItemStack current, ItemStack stack) {
+    return current.isEmpty()
+        || (ItemStack.isSameItemSameComponents(stack, current)
+            && current.getCount() <= stack.getMaxStackSize());
+  }
+
+  /** Whether {@code contents} weigh at most a full bundle. */
+  static boolean withinWeight(BundleContents contents) {
     Fraction weight = contents.weight().result().orElse(null);
     return weight != null && weight.compareTo(Fraction.ONE) <= 0;
   }
 
   /**
-   * How many of {@code stack} the player inventory takes, as {@link #moveToInventory} puts them
-   * (the box's own slot excluded).
+   * Moves inventory stacks into the window through their menu slots, from inventory index {@code
+   * first} on (0: the hotbar too; {@code Inventory#SELECTION_SIZE}: the main inventory), the box's
+   * own slot excluded: with {@code presentOnly} only items the window already holds (the stack in
+   * button), else everything that fits (move all, Shift). Each take is checked in the commit.
    */
-  private static int inventoryRoom(
-      Player player, AbstractContainerMenu menu, Slot root, ItemStack stack) {
-    if (stack.isEmpty()) {
-      return 0;
-    }
-    int room = 0;
-    for (int index = menu.slots.size() - 1; index >= 0 && room < stack.getCount(); index--) {
+  private static void insertFromInventory(
+      Player player,
+      AbstractContainerMenu menu,
+      Slot root,
+      PinnedWindowEdit edit,
+      Commit commit,
+      int first,
+      boolean presentOnly) {
+    for (int index = 0; index < menu.slots.size(); index++) {
       Slot slot = menu.getSlot(index);
-      if (slot != root && isPlayerInventory(player, slot) && slot.mayPlace(stack)) {
-        ItemStack current = slot.getItem();
-        if (current.isEmpty()) {
-          room += slot.getMaxStackSize(stack);
-        } else if (ItemStack.isSameItemSameComponents(current, stack)) {
-          room += Math.max(0, slot.getMaxStackSize(stack) - current.getCount());
+      ItemStack stack = slot.getItem();
+      if (slot != root
+          && isPlayerInventory(player, slot)
+          && slot.getContainerSlot() >= first
+          && !stack.isEmpty()
+          && slot.mayPickup(player)
+          && (!presentOnly || edit.holds(stack))) {
+        commit.addTake(slot, edit.insert(stack));
+      }
+    }
+  }
+
+  /**
+   * Whether {@code cells} are distinct slots of the window and every stack in them is the same item
+   * (vanilla Shift + double click moves the stacks of one item).
+   */
+  private static boolean sameItemCells(PinnedWindowEdit edit, List<Integer> cells) {
+    if (edit.isBundle() || cells.isEmpty()) {
+      return false;
+    }
+    ItemStack first = ItemStack.EMPTY;
+    for (int index = 0; index < cells.size(); index++) {
+      int cell = cells.get(index);
+      if (!PinnedPaths.isValidIndex(cell, edit.slots().size())
+          || cells.subList(0, index).contains(cell)) {
+        return false;
+      }
+      ItemStack stack = edit.slots().get(cell);
+      if (first.isEmpty()) {
+        first = stack;
+      } else if (!stack.isEmpty() && !ItemStack.isSameItemSameComponents(first, stack)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Takes {@code cells} out of the window for the player inventory, each as much as fits after the
+   * ones before: simulated on copies of the slots {@link #moveToInventory} fills, in its order, so
+   * the commit puts exactly what left the window (the box's own slot excluded).
+   */
+  private static void moveOut(
+      Player player,
+      AbstractContainerMenu menu,
+      Slot root,
+      PinnedWindowEdit edit,
+      List<Integer> cells,
+      Commit commit) {
+    List<Slot> targets = new ArrayList<>();
+    for (int index = menu.slots.size() - 1; index >= 0; index--) {
+      Slot slot = menu.getSlot(index);
+      if (slot != root && isPlayerInventory(player, slot)) {
+        targets.add(slot);
+      }
+    }
+    ItemStack[] simulated = new ItemStack[targets.size()];
+    for (int index = 0; index < simulated.length; index++) {
+      simulated[index] = targets.get(index).getItem().copy();
+    }
+    for (int cell : cells) {
+      ItemStack taken = edit.takeOut(cell, fit(targets, simulated, edit.slots().get(cell)));
+      if (!taken.isEmpty()) {
+        commit.toInventory.add(taken);
+      }
+    }
+  }
+
+  /**
+   * Puts as much of {@code stack} as fits into the simulated slots, as {@code Slot#safeInsert} from
+   * {@link #moveToInventory} would: onto stacks of the same item, then into empty slots.
+   *
+   * @return how many fitted
+   */
+  private static int fit(List<Slot> targets, ItemStack[] simulated, ItemStack stack) {
+    int remaining = stack.getCount();
+    for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+      boolean merge = pass == 0;
+      for (int index = 0; index < simulated.length && remaining > 0; index++) {
+        ItemStack current = simulated[index];
+        Slot slot = targets.get(index);
+        if (current.isEmpty() != merge
+            && (!merge || ItemStack.isSameItemSameComponents(current, stack))
+            && slot.mayPlace(stack)) {
+          int moved = Math.min(remaining, slot.getMaxStackSize(stack) - current.getCount());
+          if (moved > 0) {
+            simulated[index] = stack.copyWithCount(current.getCount() + moved);
+            remaining -= moved;
+          }
         }
       }
     }
-    return Math.min(room, stack.getCount());
+    return stack.getCount() - remaining;
   }
 
   /**
@@ -378,24 +571,31 @@ public final class PinnedWindowClicks {
     private @Nullable List<ItemStack> enderSlots;
     private int enderSlot = -1;
     private @Nullable ItemStack enderStack;
-    private @Nullable ItemStack toInventory;
-    private @Nullable Slot source;
-    private int sourceTaken;
+    private final List<ItemStack> toInventory = new ArrayList<>();
+    private @Nullable ItemStack drop;
+    private final Slot[] takeSlots = new Slot[Inventory.INVENTORY_SIZE];
+    private final int[] takeCounts = new int[Inventory.INVENTORY_SIZE];
+    private int takes;
     private int hotbarButton = -1;
     private @Nullable ItemStack hotbarStack;
     private @Nullable Slot hotbarSlot;
     private int hotbarTaken;
+    private boolean takesOverflowed;
+
+    /** Sound and sync of a container item on the cursor, played only once the click commits. */
+    private final StorageClicks.HeldEffects heldEffects = new StorageClicks.HeldEffects();
 
     /**
-     * Applies the click. Takes from inventory slots go first (the shift-click source, the swapped
-     * hotbar slot): a slot may give back less than asked (a mod's slot that keeps part of its
-     * stack, as Handy Tables' locked station slot), and the box already holds the whole amount, so
-     * a short take is undone and the click refused before anything else changes.
+     * Applies the click. Takes from inventory slots go first (Shift-click, stack in and move all
+     * sources, the swapped hotbar slot): a slot may give back less than asked (a mod's slot that
+     * keeps part of its stack, as Handy Tables' locked station slot), and the box already holds the
+     * whole amount, so a short take is undone and the click refused before anything else changes.
      *
-     * @return false when a slot gave less than the box took (nothing changed)
+     * @return false when a slot gave less than the box took or the takes overflowed (nothing
+     *     changed)
      */
     boolean apply(Player player, AbstractContainerMenu menu, Slot root, ItemStack carried) {
-      if (source != null && sourceTaken > 0 && !take(source, sourceTaken)) {
+      if (takesOverflowed || !takeAll()) {
         return false;
       }
       if (hotbarSlot != null && hotbarTaken > 0 && !take(hotbarSlot, hotbarTaken)) {
@@ -419,8 +619,13 @@ public final class PinnedWindowClicks {
         root.set(rootStack);
       }
       menu.setCarried(carried);
-      if (toInventory != null && !toInventory.isEmpty()) {
-        moveToInventory(player, menu, root, toInventory);
+      for (ItemStack stack : toInventory) {
+        moveToInventory(player, menu, root, stack);
+      }
+      if (drop != null && !drop.isEmpty()) {
+        // Vanilla THROW; the server's swing, as no prediction showed one.
+        player.drop(drop, true, Prediction.SERVER_ONLY);
+        player.handleCreativeModeItemDrop(drop);
       }
       if (hotbarStack != null) {
         player.getInventory().setItem(hotbarButton, hotbarStack);
@@ -428,6 +633,41 @@ public final class PinnedWindowClicks {
       menu.broadcastChanges();
       if (enderChanged && player instanceof ServerPlayer serverPlayer) {
         EnderChestSync.sendContents(serverPlayer);
+      }
+      heldEffects.replay(player);
+      return true;
+    }
+
+    /**
+     * Records a take of {@code count} from inventory slot {@code slot} (none when 0). More takes
+     * than the player inventory has slots (a menu showing inventory slots twice) refuse the click.
+     */
+    void addTake(Slot slot, int count) {
+      if (count <= 0) {
+        return;
+      }
+      if (takes == takeSlots.length) {
+        takesOverflowed = true;
+        return;
+      }
+      takeSlots[takes] = slot;
+      takeCounts[takes] = count;
+      takes++;
+    }
+
+    /** Every recorded take, or none: a short one puts back all the slots taken before it. */
+    private boolean takeAll() {
+      ItemStack[] before = new ItemStack[takes];
+      for (int index = 0; index < takes; index++) {
+        Slot slot = takeSlots[index];
+        before[index] = slot.getItem().copy();
+        if (slot.remove(takeCounts[index]).getCount() != takeCounts[index]) {
+          for (int undone = 0; undone <= index; undone++) {
+            takeSlots[undone].set(before[undone]);
+          }
+          return false;
+        }
+        slot.setChanged();
       }
       return true;
     }

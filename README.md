@@ -33,8 +33,13 @@ Fabric mod for Minecraft 26.3.
   through the window, and right click on a box or bundle inside a window takes items out of it or
   puts them in. Windows keep clear of the sort buttons other mods add beside the screen. In
   creative, hold `Ctrl` while middle-clicking.
+- **Windows that work like your inventory:** drag across a window's slots to spread items, double-click
+  to gather a stack, Shift + double-click to move every stack of that item at once, and drop items
+  with `Q` or `Ctrl`+`Q`. Optional buttons in each window's title, in the box's colour, sort it, top
+  it up from your inventory or empty it into your inventory (with Shift, the other way round).
 - **Craft from your boxes:** the recipe book counts the materials inside your shulker boxes and
-  takes them out for you.
+  takes them out for you; when you clear the grid, whatever it took goes back into the box it came
+  from.
 - **Pick block from your boxes:** middle-click a block you only have inside a shulker box and you
   get it in your hand: one block or a full stack, your choice.
 - **Choose how deep to look:** one setting for crafting, pick block and Litematica, with three

@@ -46,7 +46,8 @@ public record ClientSettingsFile(
     @Nullable Boolean pinnedWindows,
     @Nullable Boolean pinnedWindowSounds,
     @Nullable Integer maxPinnedWindows,
-    @Nullable Boolean showEmptyBoxes) {
+    @Nullable Boolean showEmptyBoxes,
+    @Nullable Boolean windowButtons) {
   public static final int CURRENT_SCHEMA_VERSION = 5;
   public static final String FILE_NAME = "shulkertoolkit.json";
 
@@ -79,7 +80,8 @@ public record ClientSettingsFile(
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
-        preferences.showEmptyBoxes());
+        preferences.showEmptyBoxes(),
+        preferences.windowButtons());
   }
 
   public ClientPreferences toPreferences() {
@@ -107,7 +109,8 @@ public record ClientSettingsFile(
         orDefault(pinnedWindows, defaults.pinnedWindows()),
         orDefault(pinnedWindowSounds, defaults.pinnedWindowSounds()),
         maxPinnedWindows(defaults.maxPinnedWindows()),
-        orDefault(showEmptyBoxes, defaults.showEmptyBoxes()));
+        orDefault(showEmptyBoxes, defaults.showEmptyBoxes()),
+        orDefault(windowButtons, defaults.windowButtons()));
   }
 
   /** Version 2 kept the two parts apart; a missing part takes its part of the default. */

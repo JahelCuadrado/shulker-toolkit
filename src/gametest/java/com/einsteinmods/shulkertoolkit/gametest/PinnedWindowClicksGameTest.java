@@ -536,6 +536,19 @@ public final class PinnedWindowClicksGameTest {
     PinnedWindowClickPayload.CODEC.encode(buffer, sent);
 
     helper.assertTrue(sent.equals(PinnedWindowClickPayload.CODEC.decode(buffer)), "same payload");
+
+    PinnedWindowClickPayload distribute =
+        new PinnedWindowClickPayload(
+            CONTAINER_ID,
+            List.of(new PinnedWindowClickPayload.Level(BOX_MENU_SLOT, Items.SHULKER_BOX)),
+            PinnedAction.DISTRIBUTE,
+            FIRST_SLOT,
+            PinnedAction.SECONDARY_BUTTON,
+            NO_SLOT,
+            List.of(FIRST_SLOT, SECOND_SLOT, ENDER_BOX_SLOT));
+    PinnedWindowClickPayload.CODEC.encode(buffer, distribute);
+    helper.assertTrue(
+        distribute.equals(PinnedWindowClickPayload.CODEC.decode(buffer)), "the cells too");
     helper.succeed();
   }
 

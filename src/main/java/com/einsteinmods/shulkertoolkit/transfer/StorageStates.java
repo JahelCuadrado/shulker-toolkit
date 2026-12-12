@@ -3,9 +3,12 @@ package com.einsteinmods.shulkertoolkit.transfer;
 import com.einsteinmods.shulkertoolkit.core.ControlScheme;
 import com.einsteinmods.shulkertoolkit.core.StorageGrid;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Per player and per side: the slot selected in container items and the player's control scheme, as
@@ -24,6 +27,7 @@ public final class StorageStates {
   public static final class State {
     private int selectedItem = StorageGrid.NO_ITEM;
     private ControlScheme controlScheme = ControlScheme.DEFAULT;
+    private @Nullable List<ItemStack> stagedEnder;
 
     public int selectedItem() {
       return selectedItem;
@@ -39,6 +43,18 @@ public final class StorageStates {
 
     public void setControlScheme(ControlScheme controlScheme) {
       this.controlScheme = controlScheme;
+    }
+
+    /**
+     * Copies of the ender inventory that {@link StorageKind} reads and writes instead of the real
+     * one while set: a pinned window click edits only copies until it is valid. Null otherwise.
+     */
+    public @Nullable List<ItemStack> stagedEnder() {
+      return stagedEnder;
+    }
+
+    public void setStagedEnder(@Nullable List<ItemStack> stagedEnder) {
+      this.stagedEnder = stagedEnder;
     }
 
     private void reset() {

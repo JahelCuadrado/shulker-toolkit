@@ -2,6 +2,7 @@ package com.einsteinmods.shulkertoolkit.client.storage;
 
 import com.einsteinmods.shulkertoolkit.ShulkerToolkit;
 import com.einsteinmods.shulkertoolkit.client.ClientShulkerState;
+import com.einsteinmods.shulkertoolkit.client.config.ModifierKey;
 import com.einsteinmods.shulkertoolkit.client.mixin.AbstractContainerScreenAccessor;
 import com.einsteinmods.shulkertoolkit.client.mixin.AbstractRecipeBookScreenAccessor;
 import com.einsteinmods.shulkertoolkit.core.PinnedAction;
@@ -16,6 +17,7 @@ import com.einsteinmods.shulkertoolkit.transfer.StorageStates;
 import com.einsteinmods.shulkertoolkit.transfer.TransferGate;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -94,6 +96,15 @@ public final class PinnedWindows {
   private static final Component ALREADY_OPEN =
       Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".ender_chest_already_open");
 
+  private static final Component SORT_TOOLTIP =
+      Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".window_sort");
+  private static final Component STACK_IN_TOOLTIP =
+      Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".window_stack_in");
+  private static final Component MOVE_OUT_TOOLTIP =
+      Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".window_move_out");
+  private static final Component MOVE_IN_TOOLTIP =
+      Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".window_move_in");
+
   private static final long NOTICE_MILLIS = 2000L;
   private static final int NOTICE_COLOR = 0xFFFFFFFF;
   private static final int NOTICE_GAP = 12;
@@ -126,7 +137,14 @@ public final class PinnedWindows {
 
   private static int lastCell = PinnedWindow.NO_CELL;
   private static final ScrollWheelHandler WHEEL = new ScrollWheelHandler();
-  private static boolean pressConsumed;
+
+  /**
+   * The mouse buttons whose press the windows took and whose release they still owe vanilla's
+   * screen nothing for: a release there would drop the cursor stack (slot -999). While any is held,
+   * every other press is taken too and changes nothing, as vanilla ignores presses mid quick craft.
+   */
+  private static int pressedButtons;
+
   private static boolean layoutDirty;
   private static int laidLeft;
   private static int laidTop;
@@ -188,9 +206,9 @@ public final class PinnedWindows {
     ScreenMouseEvents.allowMouseClick(containerScreen)
         .register((current, event) -> !onMouseClicked(event));
     ScreenMouseEvents.allowMouseRelease(containerScreen)
-        .register((current, event) -> !onMouseReleased());
+        .register((current, event) -> !onMouseReleased(event));
     ScreenMouseEvents.allowMouseDrag(containerScreen)
-        .register((current, event, dragX, dragY) -> !pressConsumed);
+        .register((current, event, dragX, dragY) -> !onMouseDragged(event));
     ScreenMouseEvents.allowMouseScroll(containerScreen)
         .register(
             (current, mouseX, mouseY, scrollX, scrollY) -> !onMouseScrolled(scrollX, scrollY));
@@ -251,7 +269,8 @@ public final class PinnedWindows {
     focused = NONE;
     hoveredWindow = NONE;
     hoveredCell = PinnedWindow.NO_CELL;
-    pressConsumed = false;
+    pressedButtons = 0;
+    PinnedWindowGestures.cancel();
   }
 
   /**
@@ -378,6 +397,12 @@ public final class PinnedWindows {
       lastCell = hoveredCell;
     }
     int hoveredChild = childAt(hoveredWindow, hoveredCell);
+    boolean buttons = StorageInput.preferences().windowButtons();
+    boolean moveIn = buttons && StorageInput.isHeld(ModifierKey.SHIFT);
+    int hoveredButton =
+        buttons && hoveredWindow != NONE
+            ? WINDOWS[hoveredWindow].buttonAt(font, mouseX, mouseY)
+            : PinnedWindow.NO_BUTTON;
     for (int index = 0; index < count; index++) {
       PinnedWindow window = WINDOWS[index];
       if (window.visible()) {
@@ -391,9 +416,19 @@ public final class PinnedWindows {
           marked = drivenCell(window, hoveredStack, selected);
         }
         window.extract(graphics, font, marked);
+        if (buttons) {
+          window.extractButtons(
+              graphics,
+              font,
+              index == hoveredWindow ? hoveredButton : PinnedWindow.NO_BUTTON,
+              moveIn);
+        }
         extractChildEyes(graphics, window);
         window.endDraw(graphics);
       }
+    }
+    if (hoveredButton != PinnedWindow.NO_BUTTON) {
+      graphics.setTooltipForNextFrame(buttonTooltip(hoveredButton, moveIn), mouseX, mouseY);
     }
     if (hoveredCell != PinnedWindow.NO_CELL && menu.getCarried().isEmpty()) {
       ItemStack stack = WINDOWS[hoveredWindow].stackAt(hoveredCell);
@@ -409,6 +444,16 @@ public final class PinnedWindows {
             stack.get(DataComponents.TOOLTIP_STYLE));
       }
     }
+  }
+
+  private static Component buttonTooltip(int button, boolean moveIn) {
+    if (button == PinnedWindow.BUTTON_SORT) {
+      return SORT_TOOLTIP;
+    }
+    if (button == PinnedWindow.BUTTON_STACK_IN) {
+      return STACK_IN_TOOLTIP;
+    }
+    return moveIn ? MOVE_IN_TOOLTIP : MOVE_OUT_TOOLTIP;
   }
 
   /** Above the menu, so it reads over the screen's dimmed background. */
@@ -551,21 +596,26 @@ public final class PinnedWindows {
     if (current == null || screenAccess == null || player == null || !enabled()) {
       return false;
     }
+    int button = event.button();
+    if (pressedButtons != 0) {
+      // Another button while a window press is held: taken, its release too, nothing restarts.
+      pressedButtons |= buttonBit(button);
+      return true;
+    }
     Font font = current.getFont();
     double mouseX = event.x();
     double mouseY = event.y();
-    int button = event.button();
     int windowIndex = windowAt(font, mouseX, mouseY);
     if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
-      // Creative: a plain middle click keeps vanilla's clone.
+      // Creative: a plain middle click keeps vanilla's clone (over a window: a full stack drag).
       if (player.hasInfiniteMaterials()
           && !event.hasControlDown()
           && !event.hasControlDownWithQuirk()) {
-        return false;
+        return windowIndex != NONE && cloneDrag(current, font, WINDOWS[windowIndex], event);
       }
       if (windowIndex != NONE) {
         middleClickWindow(current, font, WINDOWS[windowIndex], mouseX, mouseY, player);
-        pressConsumed = true;
+        pressedButtons |= buttonBit(button);
         return true;
       }
       Slot slot = screenAccess.shulkertoolkit$slotAt(mouseX, mouseY);
@@ -574,7 +624,7 @@ public final class PinnedWindows {
           && slot.allowModification(player)
           && togglePin(
               current, new int[] {slot.index}, new ItemStack[] {slot.getItem()}, 1, player)) {
-        pressConsumed = true;
+        pressedButtons |= buttonBit(button);
         return true;
       }
       return false;
@@ -586,7 +636,7 @@ public final class PinnedWindows {
       if (containerButton) {
         clickWindow(current, font, WINDOWS[windowIndex], mouseX, mouseY, button, event, player);
       }
-      pressConsumed = true;
+      pressedButtons |= buttonBit(button);
       return true;
     }
     if (containerButton
@@ -595,7 +645,7 @@ public final class PinnedWindows {
         && current.getMenu().getCarried().isEmpty()) {
       Slot slot = screenAccess.shulkertoolkit$slotAt(mouseX, mouseY);
       if (slot != null && moveIn(current, WINDOWS[focused], slot, player)) {
-        pressConsumed = true;
+        pressedButtons |= buttonBit(button);
         return true;
       }
     }
@@ -650,19 +700,53 @@ public final class PinnedWindows {
     return true;
   }
 
-  /** A release after a press the windows took: vanilla would drop the cursor stack outside. */
-  private static boolean onMouseReleased() {
-    if (!pressConsumed) {
+  /**
+   * A release after a press the windows took (vanilla would drop the cursor stack outside): ends
+   * the window gesture in progress.
+   */
+  private static boolean onMouseReleased(MouseButtonEvent event) {
+    int bit = buttonBit(event.button());
+    if ((pressedButtons & bit) == 0) {
       return false;
     }
-    pressConsumed = false;
+    pressedButtons &= ~bit;
+    AbstractContainerScreen<?> current = screen;
+    PinnedWindow window = PinnedWindowGestures.window();
+    LocalPlayer player = Minecraft.getInstance().player;
+    if (current != null && window != null && player != null) {
+      Font font = current.getFont();
+      PinnedWindowGestures.release(
+          event.button(),
+          window.cellAt(font, event.x(), event.y()),
+          window.contains(font, event.x(), event.y()),
+          event.hasShiftDown(),
+          current.getMenu().getCarried(),
+          player);
+    }
+    return true;
+  }
+
+  /** A drag after a press the windows took: never vanilla's; feeds the window gesture. */
+  private static boolean onMouseDragged(MouseButtonEvent event) {
+    if (pressedButtons == 0) {
+      return false;
+    }
+    AbstractContainerScreen<?> current = screen;
+    PinnedWindow window = PinnedWindowGestures.window();
+    LocalPlayer player = Minecraft.getInstance().player;
+    if (current != null && window != null && player != null) {
+      PinnedWindowGestures.drag(
+          window.cellAt(current.getFont(), event.x(), event.y()),
+          current.getMenu().getCarried(),
+          player);
+    }
     return true;
   }
 
   /**
-   * Number keys and the offhand key over a window slot swap with it, as over a vanilla slot; not
-   * while a text field takes the keys (the anvil's name), as vanilla {@code
-   * AnvilScreen#keyPressed}.
+   * Number keys and the offhand key over a window slot swap with it, and the drop key throws from
+   * it, as over a vanilla slot (bundles: the drop key only); not while a text field takes the keys
+   * (the anvil's name), as vanilla {@code AnvilScreen#keyPressed}.
    */
   private static boolean onKeyPressed(KeyEvent event) {
     AbstractContainerScreen<?> current = screen;
@@ -675,10 +759,23 @@ public final class PinnedWindows {
       return false;
     }
     PinnedWindow window = WINDOWS[hoveredWindow];
+    Minecraft minecraft = Minecraft.getInstance();
+    if (minecraft.options.keyDrop.matches(event)) {
+      // Vanilla THROW: one item, or the stack with Control.
+      if (!window.stackAt(hoveredCell).isEmpty() && minecraft.player != null) {
+        send(
+            current,
+            window,
+            PinnedAction.THROW,
+            hoveredCell,
+            event.hasControlDown() ? PinnedAction.SECONDARY_BUTTON : PinnedAction.PRIMARY_BUTTON,
+            minecraft.player);
+      }
+      return true;
+    }
     if (window.kind() == StorageKind.BUNDLE) {
       return false;
     }
-    Minecraft minecraft = Minecraft.getInstance();
     int button = NONE;
     if (minecraft.options.keySwapOffhand.matches(event)) {
       button = PinnedAction.OFFHAND_BUTTON;
@@ -701,6 +798,27 @@ public final class PinnedWindows {
       send(current, window, PinnedAction.SWAP, hoveredCell, button, player);
     }
     return true;
+  }
+
+  /**
+   * A creative middle press on a window with an item on the cursor starts a quick craft of full
+   * stacks, as vanilla's clone drag over menu slots.
+   */
+  private static boolean cloneDrag(
+      AbstractContainerScreen<?> current, Font font, PinnedWindow window, MouseButtonEvent event) {
+    if (current.getMenu().getCarried().isEmpty()
+        || window.kind() == StorageKind.BUNDLE
+        || window.cellAt(font, event.x(), event.y()) == PinnedWindow.NO_CELL) {
+      return false;
+    }
+    PinnedWindowGestures.pressQuickCraft(window, event.button());
+    pressedButtons |= buttonBit(event.button());
+    return true;
+  }
+
+  /** {@code button}'s bit in {@link #pressedButtons}; none for a button past the int's bits. */
+  private static int buttonBit(int button) {
+    return button >= 0 && button < Integer.SIZE ? 1 << button : 0;
   }
 
   private static void middleClickWindow(
@@ -791,11 +909,22 @@ public final class PinnedWindows {
       MouseButtonEvent event,
       LocalPlayer player) {
     if (window.onTitle(font, mouseX, mouseY)) {
+      int pressed =
+          StorageInput.preferences().windowButtons()
+              ? window.buttonAt(font, mouseX, mouseY)
+              : PinnedWindow.NO_BUTTON;
+      if (pressed != PinnedWindow.NO_BUTTON && button == InputConstants.MOUSE_BUTTON_LEFT) {
+        pressButton(current, window, pressed, event.hasShiftDown(), player);
+      }
       return;
     }
     int cell = window.cellAt(font, mouseX, mouseY);
     boolean hasItem = cell != PinnedWindow.NO_CELL && !window.stackAt(cell).isEmpty();
+    if (PinnedWindowGestures.press(window, cell, button)) {
+      return;
+    }
     if (event.hasShiftDown()) {
+      PinnedWindowGestures.quickMoved(hasItem ? window.stackAt(cell).copy() : ItemStack.EMPTY);
       if (hasItem) {
         send(
             current,
@@ -807,7 +936,15 @@ public final class PinnedWindows {
       }
       return;
     }
-    boolean carrying = !current.getMenu().getCarried().isEmpty();
+    ItemStack carried = current.getMenu().getCarried();
+    boolean carrying = !carried.isEmpty();
+    if (carrying && PinnedWindowGestures.pressWithCarried(window, cell, button, carried, player)) {
+      return;
+    }
+    if (carrying && cell != PinnedWindow.NO_CELL && window.kind() != StorageKind.BUNDLE) {
+      PinnedWindowGestures.pressQuickCraft(window, button);
+      return;
+    }
     // Chests need a slot; a bundle takes the cursor stack anywhere in its window.
     if (cell == PinnedWindow.NO_CELL && (window.kind() != StorageKind.BUNDLE || !carrying)) {
       return;
@@ -817,6 +954,27 @@ public final class PinnedWindows {
             ? PinnedAction.PRIMARY_BUTTON
             : PinnedAction.SECONDARY_BUTTON;
     send(current, window, PinnedAction.PICKUP, cell, buttonNum, player);
+  }
+
+  /** A title row button: one click payload, and vanilla's button sound. */
+  private static void pressButton(
+      AbstractContainerScreen<?> current,
+      PinnedWindow window,
+      int pressed,
+      boolean shift,
+      LocalPlayer player) {
+    PinnedAction action =
+        pressed == PinnedWindow.BUTTON_SORT
+            ? PinnedAction.SORT
+            : pressed == PinnedWindow.BUTTON_STACK_IN
+                ? PinnedAction.STACK_IN
+                : PinnedAction.MOVE_ALL;
+    int buttonNum =
+        action == PinnedAction.MOVE_ALL && shift
+            ? PinnedAction.SECONDARY_BUTTON
+            : PinnedAction.PRIMARY_BUTTON;
+    send(current, window, action, 0, buttonNum, player);
+    AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
   }
 
   /** Shift-click on an inventory stack: into the last window used, when some of it fits. */
@@ -846,6 +1004,27 @@ public final class PinnedWindows {
       int slot,
       int button,
       LocalPlayer player) {
+    send(current, window, action, slot, button, List.of(), player);
+  }
+
+  /** One click of a window gesture ({@link PinnedWindowGestures}) on the open screen. */
+  static void send(
+      PinnedWindow window, PinnedAction action, int slot, int button, List<Integer> cells) {
+    AbstractContainerScreen<?> current = screen;
+    LocalPlayer player = Minecraft.getInstance().player;
+    if (current != null && player != null) {
+      send(current, window, action, slot, button, cells, player);
+    }
+  }
+
+  private static void send(
+      AbstractContainerScreen<?> current,
+      PinnedWindow window,
+      PinnedAction action,
+      int slot,
+      int button,
+      List<Integer> cells,
+      LocalPlayer player) {
     StorageScreenHooks.sendControlScheme(player);
     if (ClientPlayNetworking.canSend(PinnedWindowClickPayload.TYPE)) {
       ClientPlayNetworking.send(
@@ -855,7 +1034,8 @@ public final class PinnedWindows {
               action,
               slot,
               button,
-              StorageStates.of(player).selectedItem()));
+              StorageStates.of(player).selectedItem(),
+              cells));
     }
   }
 
@@ -904,6 +1084,9 @@ public final class PinnedWindows {
     if (index < 0 || index >= count) {
       return;
     }
+    if (WINDOWS[index] == PinnedWindowGestures.window()) {
+      PinnedWindowGestures.cancel();
+    }
     System.arraycopy(WINDOWS, index + 1, WINDOWS, index, count - index - 1);
     count--;
     WINDOWS[count] = null;
@@ -920,6 +1103,7 @@ public final class PinnedWindows {
   }
 
   private static void clear() {
+    PinnedWindowGestures.cancel();
     pending = false;
     lastWindow = NONE;
     lastCell = PinnedWindow.NO_CELL;
@@ -929,7 +1113,7 @@ public final class PinnedWindows {
     focused = NONE;
     hoveredWindow = NONE;
     hoveredCell = PinnedWindow.NO_CELL;
-    pressConsumed = false;
+    pressedButtons = 0;
     screen = null;
     access = null;
   }

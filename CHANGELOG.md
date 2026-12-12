@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 — 2026-12-13
+
+- **Windows that work like your inventory:** drag across a window's slots to spread items,
+  double-click to gather a stack, Shift + double-click to move every stack of that item at once,
+  pick items up with a box or bundle on the cursor, and drop items with `Q` or `Ctrl`+`Q`.
+- **Buttons in windows** (new option, off by default): each window's title gets three buttons in
+  the box's colour to sort it, top it up with what you carry that it already holds, or empty it into
+  your inventory (with Shift: move your main inventory into it).
+- **Leftovers go home:** when you clear the crafting grid, the materials taken from your boxes,
+  bundles or ender chest go back exactly where they came from.
+
+If you play on a server with the mod, update both the client and the server to 1.3.0.
+
 ## 1.2.0 — 2026-11-05
 
 - **Choose how deep to look:** one depth setting now drives crafting, pick block and Litematica,

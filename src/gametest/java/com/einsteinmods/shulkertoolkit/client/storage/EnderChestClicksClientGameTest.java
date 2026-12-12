@@ -530,7 +530,8 @@ public final class EnderChestClicksClientGameTest implements FabricClientGameTes
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
-        preferences.showEmptyBoxes());
+        preferences.showEmptyBoxes(),
+        preferences.windowButtons());
   }
 
   private static void reset(ClientGameTestContext context, TestServerContext server) {

@@ -87,6 +87,7 @@ class ClientSettingsFileTest {
             true,
             true,
             3,
+            false,
             false),
         ClientPreferences.DEFAULTS);
   }
@@ -268,7 +269,8 @@ class ClientSettingsFileTest {
             false,
             false,
             6,
-            true);
+            true,
+            false);
     file(directory).save(ClientSettingsFile.from(preferences));
 
     assertEquals(preferences, file(directory).load().toPreferences());

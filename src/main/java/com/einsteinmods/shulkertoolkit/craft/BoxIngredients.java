@@ -3,6 +3,7 @@ package com.einsteinmods.shulkertoolkit.craft;
 import com.einsteinmods.shulkertoolkit.core.CraftScope;
 import com.einsteinmods.shulkertoolkit.pick.DepthStorage;
 import com.einsteinmods.shulkertoolkit.pick.WantedItem;
+import com.einsteinmods.shulkertoolkit.transfer.StorageKind;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Player;
@@ -12,6 +13,7 @@ import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Crafting ingredients stored where the player's depth level reaches ({@link DepthStorage}: shulker
@@ -47,16 +49,27 @@ final class BoxIngredients {
    * Inventory#findSlotMatchingCraftingIngredient} would accept for a grid slot holding {@code
    * existing}, and returns them (empty when none), searching in {@link DepthStorage} order. Takes
    * only stacks of that same item and components, so the result stacks with {@code existing}.
+   * Records what it took, and from where, in the menu's {@link CraftLedger}.
    */
   static ItemStack take(
-      Player player, CraftScope scope, Holder<Item> item, ItemStack existing, int count) {
+      Player player,
+      CraftScope scope,
+      Holder<Item> item,
+      ItemStack existing,
+      int count,
+      CraftLedgerHolder menu) {
     DepthStorage storage = new DepthStorage(player, scope);
     for (int source = 0; source < storage.sources(); source++) {
       int entries = storage.entries(source);
       for (int entry = 0; entry < entries; entry++) {
         ItemInstance stored = storage.entry(source, entry);
         if (stored != null && matches(stored, item, existing)) {
-          return storage.take(source, wantedFor(stored), count);
+          @Nullable StorageKind kind = storage.containerKind(source);
+          ItemStack taken = storage.take(source, wantedFor(stored), count);
+          if (!taken.isEmpty()) {
+            CraftLedger.of(menu).record(source, kind, WantedItem.of(taken), taken.getCount());
+          }
+          return taken;
         }
       }
     }

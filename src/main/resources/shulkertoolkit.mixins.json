@@ -16,7 +16,8 @@
     "ServerPlayerGameModeMixin",
     "ServerPlayerMixin",
     "SimpleContainerMixin",
-    "StackedItemContentsAccessor"
+    "StackedItemContentsAccessor",
+    "TransientCraftingContainerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

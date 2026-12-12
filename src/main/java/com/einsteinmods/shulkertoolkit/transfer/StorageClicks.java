@@ -137,6 +137,21 @@ public final class StorageClicks {
    */
   public static boolean stackedOnOther(
       StorageKind kind, ItemStack self, Slot slot, ClickAction action, Player player) {
+    return stackedOnOther(kind, self, slot, action, player, null);
+  }
+
+  /**
+   * As {@link #stackedOnOther(StorageKind, ItemStack, Slot, ClickAction, Player)}; with {@code
+   * held}, the sound and the menu sync are recorded there instead of happening now, for a pinned
+   * window click to replay once it commits (a refused click stays silent).
+   */
+  static boolean stackedOnOther(
+      StorageKind kind,
+      ItemStack self,
+      Slot slot,
+      ClickAction action,
+      Player player,
+      @Nullable HeldEffects held) {
     ControlScheme control = StorageStates.of(player).controlScheme();
     boolean single = control.moveSingleItem();
     ClickScheme scheme = control.effectiveScheme();
@@ -159,10 +174,14 @@ public final class StorageClicks {
           kind.save(self, player, current);
         }
         if (!single) {
-          playRemoveSound(player);
+          if (held == null) {
+            playRemoveSound(player);
+          } else {
+            held.removeSound = true;
+          }
         }
       }
-      broadcastChanges(kind, player);
+      changed(kind, player, held);
       return true;
     }
     if (scheme.inserts(primary) && (!other.isEmpty() || single)) {
@@ -180,13 +199,50 @@ public final class StorageClicks {
         kind.save(self, player, slots);
       }
       if (!single) {
-        playInsertOutcome(player, moved);
+        if (held == null) {
+          playInsertOutcome(player, moved);
+        } else {
+          held.insertOutcome = true;
+          held.moved = moved;
+        }
       }
       slot.safeInsert(taken);
-      broadcastChanges(kind, player);
+      changed(kind, player, held);
       return true;
     }
     return false;
+  }
+
+  private static void changed(StorageKind kind, Player player, @Nullable HeldEffects held) {
+    if (held == null) {
+      broadcastChanges(kind, player);
+    } else {
+      held.changedKind = kind;
+    }
+  }
+
+  /** The sound and menu sync of a {@link #stackedOnOther} run, held back until a commit. */
+  static final class HeldEffects {
+    private boolean removeSound;
+    private boolean insertOutcome;
+    private int moved;
+    private @Nullable StorageKind changedKind;
+
+    /**
+     * Plays what was held. The ender inventory is not synced here: the pinned window commit sends
+     * it when its staged copies changed.
+     */
+    void replay(Player player) {
+      if (removeSound) {
+        playRemoveSound(player);
+      }
+      if (insertOutcome) {
+        playInsertOutcome(player, moved);
+      }
+      if (changedKind != null && changedKind != StorageKind.ENDER_CHEST) {
+        broadcastChanges(changedKind, player);
+      }
+    }
   }
 
   /**
@@ -258,7 +314,13 @@ public final class StorageClicks {
    * Shulker Boxes' {@code matchesPrimaryClickAction}): also what a mouse drag inserts from.
    */
   public static boolean insertsFrom(StorageKind kind, ItemStack self, Slot slot, Player player) {
-    return slot.hasItem() && kind.canAddItem(self, slot.getItem(), player);
+    return insertsFrom(kind, self, slot.getItem(), player);
+  }
+
+  /** {@link #insertsFrom(StorageKind, ItemStack, Slot, Player)} on a slot holding {@code other}. */
+  public static boolean insertsFrom(
+      StorageKind kind, ItemStack self, ItemStack other, Player player) {
+    return !other.isEmpty() && kind.canAddItem(self, other, player);
   }
 
   /**
@@ -266,7 +328,13 @@ public final class StorageClicks {
    * Boxes' {@code matchesSecondaryClickAction}): also what a mouse drag extracts to.
    */
   public static boolean extractsTo(StorageKind kind, ItemStack self, Slot slot, Player player) {
-    return !slot.hasItem() && !kind.view(self, player).isEmpty();
+    return extractsTo(kind, self, slot.getItem(), player);
+  }
+
+  /** {@link #extractsTo(StorageKind, ItemStack, Slot, Player)} on a slot holding {@code other}. */
+  public static boolean extractsTo(
+      StorageKind kind, ItemStack self, ItemStack other, Player player) {
+    return other.isEmpty() && !kind.view(self, player).isEmpty();
   }
 
   /** The selected slot of {@code player}'s container items on this side. */

@@ -115,6 +115,7 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
   private final CyclingControl<CraftDepth> craftDepth;
   private final TickBoxControl pinnedWindows;
   private final TickBoxControl pinnedWindowSounds;
+  private final TickBoxControl windowButtons;
   private final CyclingControl<Integer> maxPinnedWindows;
 
   /** Key rows in display order, each with the mapping it edits. */
@@ -243,6 +244,7 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
     pinnedWindows = toggle("pinned_windows", current.pinnedWindows(), defaults.pinnedWindows());
     pinnedWindowSounds =
         toggle("pinned_window_sounds", current.pinnedWindowSounds(), defaults.pinnedWindowSounds());
+    windowButtons = toggle("window_buttons", current.windowButtons(), defaults.windowButtons());
     Component maxPinnedDescription =
         Component.translatable(KEY_PREFIX + "max_pinned_windows" + DESCRIPTION_SUFFIX);
     List<Integer> windowCounts = new ArrayList<>();
@@ -311,6 +313,7 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
     list.addGroup(group("pinned_windows"), groupDescription("pinned_windows"));
     list.addOption(pinnedWindows);
     list.addOption(pinnedWindowSounds);
+    list.addOption(windowButtons);
     list.addOption(maxPinnedWindows);
     list.addGroup(group("keys"), groupDescription("keys"));
     keyControls.values().forEach(list::addOption);
@@ -514,7 +517,8 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
         pinnedWindows.get(),
         pinnedWindowSounds.get(),
         maxPinnedWindows.get(),
-        showEmptyBoxes.get());
+        showEmptyBoxes.get(),
+        windowButtons.get());
   }
 
   private boolean hasPendingChanges() {
