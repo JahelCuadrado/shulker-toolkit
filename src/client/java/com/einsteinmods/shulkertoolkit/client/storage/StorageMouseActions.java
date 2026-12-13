@@ -16,12 +16,13 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ScrollWheelHandler;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.ItemSlotMouseAction;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.ClickAction;
@@ -40,6 +41,12 @@ import org.jspecify.annotations.Nullable;
  * keys move the selection. First in the screen's mouse actions, before vanilla's bundle one. Every
  * hook runs on input events, except the two draw hooks, which only draw while dragging or for the
  * cursor and nested tooltips. Only while the server allows transfer for that kind of item.
+ *
+ * <p>Vanilla 26.4 gives each slot widget its own bundle actions and no list for others, so {@link
+ * StorageScreenHooks} offers the wheel here before the widgets see it, the background hook notes
+ * the slot under the mouse to call {@link #onStopHovering} when it changes (as vanilla's screen
+ * did), and {@code SlotWidgetMixin} / {@code AbstractContainerScreenMixin} forward slot clicks and
+ * the screen's close.
  */
 public final class StorageMouseActions implements ItemSlotMouseAction {
   /** Slot index of the cursor stack (Easy Shulker Boxes' empty {@code OptionalInt}). */
@@ -74,6 +81,9 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
   private @Nullable ClickAction clickAction;
   private int nestedSlot = NO_NESTED_SLOT;
 
+  /** The slot under the mouse last frame, for {@link #onStopHovering}. */
+  private @Nullable Slot lastHovered;
+
   /**
    * A container item opened inside a tooltip.
    *
@@ -98,6 +108,28 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
         && Minecraft.getInstance().gui.screen() == actions.screen;
   }
 
+  /**
+   * A click on a slot of the open screen, from vanilla {@code SlotWidget#clickSlot} (which vanilla
+   * {@code AbstractContainerScreen#onMouseClickAction} did before 26.4): only this mod's screens.
+   */
+  public static void slotClicked(Slot slot, ContainerInput containerInput) {
+    StorageMouseActions actions = current;
+    if (actions != null
+        && Minecraft.getInstance().gui.screen() == actions.screen
+        && slot.hasItem()
+        && actions.matches(slot)) {
+      actions.onSlotClicked(slot, containerInput);
+    }
+  }
+
+  /** The player closed {@code closed}: the hovered slot stops being hovered, as in vanilla. */
+  public static void screenClosed(AbstractContainerScreen<?> closed) {
+    StorageMouseActions actions = current;
+    if (actions != null && actions.screen == closed && actions.lastHovered != null) {
+      actions.stopHovering(actions.lastHovered);
+    }
+  }
+
   @Override
   public boolean matches(Slot slot) {
     return matches(slot.getItem());
@@ -119,7 +151,7 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     if (player == null || !StorageInput.contentsShown()) {
       return false;
     }
-    Slot slot = access.shulkertoolkit$hoveredSlot();
+    Slot slot = ScreenSlots.hovered(screen, access);
     StorageKind clickedKind = StorageKind.of(stack);
     if (slot != null
         && clickedKind != null
@@ -130,7 +162,10 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
       if (wheel != 0) {
         boolean left = wheel <= 0;
         access.shulkertoolkit$slotClicked(
-            slot, slot.index, left ? PRIMARY_CLICK : SECONDARY_CLICK, ContainerInput.PICKUP);
+            ScreenSlots.widgetOf(screen, slot),
+            slot.index,
+            left ? PRIMARY_CLICK : SECONDARY_CLICK,
+            ContainerInput.PICKUP);
       }
       return true;
     }
@@ -182,7 +217,7 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     clearDragging();
     StorageKind kind = StorageKind.of(stack);
     if (kind != null && matches(stack) && kind.allowModification(stack)) {
-      Slot slot = access.shulkertoolkit$slotAt(event.x(), event.y());
+      Slot slot = ScreenSlots.at(screen, access, event.x(), event.y());
       if (slot != null) {
         clickAction = dragAction(event.button(), slot.getItem(), kind, stack, player);
         return clickAction != null;
@@ -229,14 +264,14 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
       clearDragging();
       return false;
     }
-    Slot slot = access.shulkertoolkit$slotAt(event.x(), event.y());
+    Slot slot = ScreenSlots.at(screen, access, event.x(), event.y());
     if (slot == null || !screen.getMenu().canDragTo(slot) || allDraggingSlots.contains(slot)) {
       return false;
     }
     if (dragApplies(clickAction, slot.getItem(), kind, stack, player)) {
       clickedDraggingSlots.add(slot);
       access.shulkertoolkit$slotClicked(
-          slot,
+          ScreenSlots.widgetOf(screen, slot),
           slot.index,
           event.button() == InputConstants.MOUSE_BUTTON_RIGHT ? SECONDARY_CLICK : PRIMARY_CLICK,
           ContainerInput.PICKUP);
@@ -257,7 +292,7 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     ItemStack storageItem = storageItem(slotIndex, stack);
     StorageKind kind = StorageKind.of(storageItem);
     if (kind == null
-        || !browsable(kind, access.shulkertoolkit$hoveredSlot(), slotIndex, storageItem, player)) {
+        || !browsable(kind, ScreenSlots.hovered(screen, access), slotIndex, storageItem, player)) {
       return false;
     }
     // An item whose window is open has no tooltip to open items in.
@@ -285,6 +320,12 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
    * nested container item, set before vanilla's hovered-slot tooltip so it wins.
    */
   public void onExtractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    Slot hovered = ScreenSlots.at(screen, access, mouseX, mouseY);
+    Slot previous = lastHovered;
+    lastHovered = hovered;
+    if (previous != null && previous != hovered) {
+      stopHovering(previous);
+    }
     extractDragHighlights(graphics, mouseX, mouseY, HIGHLIGHT_BACK);
     LocalPlayer player = minecraft.player;
     ItemStack stack = tooltipItem();
@@ -296,7 +337,7 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
         && kind.hasContents(stack, player)) {
       graphics.setTooltipForNextFrame(
           screen.getFont(),
-          access.shulkertoolkit$tooltipLines(stack),
+          Screen.getTooltipFromItem(minecraft, stack),
           stack.getTooltipImage(),
           mouseX,
           mouseY,
@@ -319,9 +360,9 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     for (Slot slot : clickedDraggingSlots) {
       if (slot.isHighlightable()
           && (clickedDraggingSlots.size() > 1
-              || !access.shulkertoolkit$isHovering(slot, mouseX, mouseY))) {
+              || !ScreenSlots.contains(access, slot, mouseX, mouseY))) {
         graphics.blitSprite(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             sprite,
             slot.x - HIGHLIGHT_INSET,
             slot.y - HIGHLIGHT_INSET,
@@ -339,6 +380,13 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
       return cursorShown ? screen.getMenu().getCarried() : ItemStack.EMPTY;
     }
     return nested.getLast().item();
+  }
+
+  /** Vanilla's check before {@code ItemSlotMouseAction#onStopHovering}. */
+  private void stopHovering(Slot slot) {
+    if (slot.hasItem() && matches(slot)) {
+      onStopHovering(slot);
+    }
   }
 
   /** While an item is opened in a tooltip, its slot takes no mouse input. */

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0+26.4 — 2026-12-13
+
+- Runs on Minecraft 26.4, with the same features as 1.3.0 for 26.3.
+
 ## 1.3.0 — 2026-12-13
 
 - **Windows that work like your inventory:** drag across a window's slots to spread items,

@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -76,11 +76,11 @@ final class PinnedWindow {
   private static final int ITEM_SIZE = 16;
 
   /**
-   * Vanilla's veil over a slot a quick craft fills ({@code AbstractContainerScreen#extractSlot}).
+   * Vanilla's veil over a slot a quick craft fills ({@code SlotWidget#extractWidgetRenderState}).
    */
   private static final int QUICK_CRAFT_FILL = 0x80FFFFFF;
 
-  /** Vanilla hovered-slot sprites ({@code AbstractContainerScreen}). */
+  /** Vanilla hovered-slot sprites ({@code SlotWidget}). */
   private static final Identifier HIGHLIGHT_BACK =
       Identifier.withDefaultNamespace("container/slot_highlight_back");
 
@@ -465,7 +465,7 @@ final class PinnedWindow {
             + (cell % StorageGrid.CONTAINER_COLUMNS) * ContainerTooltip.SLOT;
     int slotY = slotsTop() + (cell / StorageGrid.CONTAINER_COLUMNS) * ContainerTooltip.SLOT;
     graphics.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         sprite,
         slotX + ITEM_INSET - HIGHLIGHT_INSET,
         slotY + ITEM_INSET - HIGHLIGHT_INSET,

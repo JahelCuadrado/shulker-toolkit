@@ -469,7 +469,7 @@ public final class PinnedWindowGridGameTest {
             CHEST_ROWS) {
           {
             for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
-              addSlot(new Slot(inventory, slot, 0, 0));
+              addSlot(new Slot(inventory, slot, 0, 0, Slot.Section.INVENTORY));
             }
           }
         };

@@ -27,6 +27,9 @@ public abstract class CollapsibleTooltip implements TooltipComponent, ClientTool
 
   private static final int NAME_ABOVE = 15;
 
+  /** No gap after any line: the name tooltip is one line, as vanilla's. */
+  private static final int NO_EXTRA_SPACE = 0;
+
   private Optional<TooltipComponent> image = Optional.empty();
   private @Nullable ItemStack namedStack;
   private List<ClientTooltipComponent> nameLines = List.of();
@@ -106,6 +109,6 @@ public abstract class CollapsibleTooltip implements TooltipComponent, ClientTool
         y - NAME_ABOVE,
         DefaultTooltipPositioner.INSTANCE,
         nameStyle,
-        false);
+        NO_EXTRA_SPACE);
   }
 }

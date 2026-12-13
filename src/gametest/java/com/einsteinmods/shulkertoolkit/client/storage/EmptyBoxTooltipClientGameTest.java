@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The show empty boxes option on the real client: off, an empty shulker box or ender chest has no
@@ -218,8 +219,11 @@ public final class EmptyBoxTooltipClientGameTest implements FabricClientGameTest
     };
   }
 
-  private static Slot hoveredSlot(Minecraft minecraft) {
-    return accessor(minecraft).shulkertoolkit$hoveredSlot();
+  private static @Nullable Slot hoveredSlot(Minecraft minecraft) {
+    if (!(minecraft.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+      throw new AssertionError("no container screen");
+    }
+    return ScreenSlots.hovered(screen, accessor(minecraft));
   }
 
   private static AbstractContainerScreenAccessor accessor(Minecraft minecraft) {

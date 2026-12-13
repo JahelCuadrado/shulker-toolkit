@@ -263,7 +263,7 @@ final class PinnedWindowGestures {
 
   /**
    * Vanilla {@code AbstractContainerScreen#shouldAddSlotToQuickCraft}, then the previews as vanilla
-   * {@code #extractSlot} draws them.
+   * {@code #updateQuickCrafting} sets them.
    */
   private static void addQuickCraft(PinnedWindow current, int cell, ItemStack carried) {
     if (carried.isEmpty()

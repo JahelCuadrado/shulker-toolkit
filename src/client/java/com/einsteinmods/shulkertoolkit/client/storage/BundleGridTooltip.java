@@ -4,7 +4,7 @@ import com.einsteinmods.shulkertoolkit.core.StorageGrid;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -89,7 +89,7 @@ final class BundleGridTooltip extends CollapsibleTooltip {
     this.rows = Math.max(1, -Math.floorDiv(-stacks.length, columns));
     this.full = weight.compareTo(Fraction.ONE) >= 0;
     int fillMax = columns * SLOT - BAR_BORDER_WIDTH;
-    this.barFill = Mth.clamp(Mth.mulAndTruncate(weight, fillMax), 0, fillMax);
+    this.barFill = Math.clamp(Mth.mulAndTruncate(weight, fillMax), 0, fillMax);
     this.barText =
         full ? FULL : Component.translatable(PERCENT, (int) (weight.doubleValue() * PERCENT_SCALE));
   }
@@ -193,21 +193,20 @@ final class BundleGridTooltip extends CollapsibleTooltip {
     int barTop = gridTop + rows * SLOT + BAR_MARGIN;
     int barWidth = columns * SLOT;
     graphics.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         full ? BAR_FULL : BAR_FILL,
         gridLeft + 1,
         barTop,
         barFill,
         BAR_HEIGHT);
-    graphics.blitSprite(
-        RenderPipelines.GUI_TEXTURED, BAR_BORDER, gridLeft, barTop, barWidth, BAR_HEIGHT);
+    graphics.blitSprite(GuiPipeline.TEXTURED, BAR_BORDER, gridLeft, barTop, barWidth, BAR_HEIGHT);
     graphics.centeredText(font, barText, gridLeft + barWidth / 2, barTop + BAR_TEXT_TOP, WHITE);
   }
 
   private void extractHighlight(
       GuiGraphicsExtractor graphics, Identifier sprite, int gridLeft, int gridTop, int index) {
     graphics.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         sprite,
         cellLeft(gridLeft, index) - HIGHLIGHT_INSET,
         cellTop(gridTop, index) - HIGHLIGHT_INSET,

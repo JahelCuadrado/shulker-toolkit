@@ -3,7 +3,7 @@
 Everything you need to live out of shulker boxes: see inside them, move items in and out without
 placing them, craft, build and refill straight from them.
 
-Fabric mod for Minecraft 26.3.
+Fabric mod for Minecraft 26.3 or 26.4.
 
 ## Features
 - **See inside from the tooltip:** hover a shulker box to see its 27 slots in a chest-style window
@@ -83,7 +83,7 @@ the icon markers. Server owners can turn features off for other players in
 
 ## Requirements
 
-Minecraft 26.3 · Fabric Loader 0.19.5+ · Fabric API · Java 25. Mod Menu and Litematica optional.
+Minecraft 26.3 or 26.4 · Fabric Loader 0.19.5+ (0.20.1+ on 26.4) · Fabric API · Java 25. Mod Menu and Litematica optional.
 
 ## Development
 

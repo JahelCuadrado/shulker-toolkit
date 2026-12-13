@@ -46,6 +46,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
@@ -84,6 +85,15 @@ public final class PinnedWindows {
 
   /** Vanilla {@code BundleItem#playRemoveOneSound}. */
   private static final float BUNDLE_VOLUME = 0.8F;
+
+  /** {@code SimpleSoundInstance#forUI} takes holders; built once, not on every open. */
+  private static final Holder<SoundEvent> BUNDLE_OPEN_SOUND =
+      Holder.direct(SoundEvents.BUNDLE_REMOVE_ONE);
+
+  private static final Holder<SoundEvent> ENDER_CHEST_OPEN_SOUND =
+      Holder.direct(SoundEvents.ENDER_CHEST_OPEN);
+  private static final Holder<SoundEvent> SHULKER_BOX_OPEN_SOUND =
+      Holder.direct(SoundEvents.SHULKER_BOX_OPEN);
 
   private static final float BUNDLE_PITCH = 0.8F;
   private static final float BUNDLE_PITCH_RANGE = 0.4F;
@@ -215,8 +225,7 @@ public final class PinnedWindows {
     ScreenKeyboardEvents.allowKeyPress(containerScreen)
         .register((current, event) -> !onKeyPressed(event));
     ScreenEvents.afterForeground(containerScreen)
-        .register(
-            (current, graphics, mouseX, mouseY, partialTick) -> extract(graphics, mouseX, mouseY));
+        .register((current, graphics) -> extract(graphics, graphics.mouseX(), graphics.mouseY()));
     ScreenEvents.remove(containerScreen)
         .register(
             current -> {
@@ -377,7 +386,8 @@ public final class PinnedWindows {
     hoveredWindow = NONE;
     hoveredCell = PinnedWindow.NO_CELL;
     AbstractContainerScreenAccessor screenAccess = access;
-    Slot hoveredSlot = screenAccess == null ? null : screenAccess.shulkertoolkit$hoveredSlot();
+    Slot hoveredSlot =
+        screenAccess == null ? null : ScreenSlots.at(current, screenAccess, mouseX, mouseY);
     ItemStack hoveredStack = hoveredSlot == null ? ItemStack.EMPTY : hoveredSlot.getItem();
     int selected = StorageStates.of(player).selectedItem();
     for (int index = 0; index < count; index++) {
@@ -578,7 +588,7 @@ public final class PinnedWindows {
     int edge = right;
     for (GuiEventListener child : current.children()) {
       if (child instanceof AbstractWidget widget
-          && widget.visible
+          && widget.isVisible()
           && widget.getRight() > right
           && widget.getX() <= right + BUTTON_REACH
           && widget.getBottom() > top
@@ -618,7 +628,7 @@ public final class PinnedWindows {
         pressedButtons |= buttonBit(button);
         return true;
       }
-      Slot slot = screenAccess.shulkertoolkit$slotAt(mouseX, mouseY);
+      Slot slot = ScreenSlots.at(current, screenAccess, mouseX, mouseY);
       if (slot != null
           && slot.hasItem()
           && slot.allowModification(player)
@@ -643,7 +653,7 @@ public final class PinnedWindows {
         && event.hasShiftDown()
         && focused != NONE
         && current.getMenu().getCarried().isEmpty()) {
-      Slot slot = screenAccess.shulkertoolkit$slotAt(mouseX, mouseY);
+      Slot slot = ScreenSlots.at(current, screenAccess, mouseX, mouseY);
       if (slot != null && moveIn(current, WINDOWS[focused], slot, player)) {
         pressedButtons |= buttonBit(button);
         return true;
@@ -1049,14 +1059,10 @@ public final class PinnedWindows {
     if (kind == StorageKind.BUNDLE) {
       sound =
           SimpleSoundInstance.forUI(
-              SoundEvents.BUNDLE_REMOVE_ONE,
-              BUNDLE_PITCH + random * BUNDLE_PITCH_RANGE,
-              BUNDLE_VOLUME);
+              BUNDLE_OPEN_SOUND, BUNDLE_PITCH + random * BUNDLE_PITCH_RANGE, BUNDLE_VOLUME);
     } else {
-      SoundEvent event =
-          kind == StorageKind.ENDER_CHEST
-              ? SoundEvents.ENDER_CHEST_OPEN
-              : SoundEvents.SHULKER_BOX_OPEN;
+      Holder<SoundEvent> event =
+          kind == StorageKind.ENDER_CHEST ? ENDER_CHEST_OPEN_SOUND : SHULKER_BOX_OPEN_SOUND;
       sound = SimpleSoundInstance.forUI(event, OPEN_PITCH + random * OPEN_PITCH_RANGE, OPEN_VOLUME);
     }
     Minecraft.getInstance().getSoundManager().play(sound);

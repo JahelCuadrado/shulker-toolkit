@@ -1,12 +1,8 @@
 package com.einsteinmods.shulkertoolkit.client.mixin;
 
-import java.util.List;
-import net.minecraft.client.gui.ItemSlotMouseAction;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
@@ -18,12 +14,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
  */
 @Mixin(AbstractContainerScreen.class)
 public interface AbstractContainerScreenAccessor {
-  @Accessor("itemSlotMouseActions")
-  List<ItemSlotMouseAction> shulkertoolkit$itemSlotMouseActions();
-
-  @Accessor("hoveredSlot")
-  @Nullable Slot shulkertoolkit$hoveredSlot();
-
   @Accessor("leftPos")
   int shulkertoolkit$leftPos();
 
@@ -36,15 +26,8 @@ public interface AbstractContainerScreenAccessor {
   @Accessor("imageHeight")
   int shulkertoolkit$imageHeight();
 
-  @Invoker("getHoveredSlot")
-  @Nullable Slot shulkertoolkit$slotAt(double x, double y);
-
-  @Invoker("isHovering")
-  boolean shulkertoolkit$isHovering(Slot slot, double x, double y);
-
+  /** Vanilla {@code AbstractContainerScreen#slotClicked}: the widget's actions, then the click. */
   @Invoker("slotClicked")
-  void shulkertoolkit$slotClicked(Slot slot, int slotId, int buttonNum, ContainerInput input);
-
-  @Invoker("getTooltipFromContainerItem")
-  List<Component> shulkertoolkit$tooltipLines(ItemStack stack);
+  void shulkertoolkit$slotClicked(
+      @Nullable SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput input);
 }

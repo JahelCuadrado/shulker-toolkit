@@ -7,7 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
@@ -77,14 +77,14 @@ public final class StorageFillBar {
     int left = x + BAR_LEFT;
     int top = y + BAR_TOP;
     graphics.fill(
-        RenderPipelines.GUI,
+        GuiPipeline.DEFAULT,
         left,
         top,
         left + StorageGrid.FULL_BAR_WIDTH,
         top + BACKGROUND_HEIGHT,
         BACKGROUND_COLOR);
     graphics.fill(
-        RenderPipelines.GUI,
+        GuiPipeline.DEFAULT,
         left,
         top,
         left + width,

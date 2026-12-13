@@ -7,12 +7,12 @@ import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.blockentity.AbstractSignRenderer;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
@@ -39,7 +39,7 @@ public final class StorageIndicator {
   private static final int EYE_LEFT = 8;
 
   private static final String PLUS = "+";
-  private static final int HAS_ITEM = ARGB.opaque(DyeColor.GREEN.getTextColor());
+  private static final int HAS_ITEM = AbstractSignRenderer.BRIGHT_TEXT_COLORS.pick(DyeColor.GREEN);
   private static final int NONE = 0;
 
   /** Text position of vanilla {@code GuiGraphicsExtractor#itemCount}. */
@@ -64,7 +64,7 @@ public final class StorageIndicator {
 
   private StorageIndicator() {}
 
-  /** Set around vanilla {@code AbstractContainerScreen#extractSlot}; null after it. */
+  /** Set around vanilla {@code SlotWidget#extractWidgetRenderState}; null after it. */
   public static void setSlotBeingDrawn(
       @Nullable AbstractContainerScreen<?> screen, @Nullable Slot slot) {
     screenBeingDrawn = screen;
@@ -111,7 +111,7 @@ public final class StorageIndicator {
 
   /** The eye of a pinned window over the item drawn at ({@code x}, {@code y}). */
   static void extractEye(GuiGraphicsExtractor graphics, int x, int y) {
-    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EYE, x + EYE_LEFT, y, EYE_WIDTH, EYE_HEIGHT);
+    graphics.blitSprite(GuiPipeline.TEXTURED, EYE, x + EYE_LEFT, y, EYE_WIDTH, EYE_HEIGHT);
   }
 
   public static void clear() {

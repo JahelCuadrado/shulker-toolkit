@@ -555,7 +555,12 @@ public final class PinnedWindowClicksGameTest {
   /** Takes stop one short of the whole stack, as Handy Tables' {@code LockedStationSlot}. */
   private static final class KeepsLastItemSlot extends Slot {
     KeepsLastItemSlot(Slot original) {
-      super(original.container, original.getContainerSlot(), original.x, original.y);
+      super(
+          original.container,
+          original.getContainerSlot(),
+          original.x,
+          original.y,
+          original.getSection());
       this.index = original.index;
     }
 
@@ -570,7 +575,12 @@ public final class PinnedWindowClicksGameTest {
     private final boolean refusesPickup;
 
     RefusingSlot(Slot original, boolean refusesPickup) {
-      super(original.container, original.getContainerSlot(), original.x, original.y);
+      super(
+          original.container,
+          original.getContainerSlot(),
+          original.x,
+          original.y,
+          original.getSection());
       this.index = original.index;
       this.refusesPickup = refusesPickup;
     }

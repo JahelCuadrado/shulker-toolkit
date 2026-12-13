@@ -141,7 +141,7 @@ final class PinnedWindowEdit {
         || !TransferGate.allowsKind(player, clickedKind)) {
       return false;
     }
-    Slot cell = new Slot(new SimpleContainer(clicked), 0, 0, 0);
+    Slot cell = new Slot(new SimpleContainer(clicked), 0, 0, 0, Slot.Section.CONTAINER);
     SlotAccess cursor = SlotAccess.of(() -> carried, stack -> carried = stack);
     boolean known = selected >= 0 && selected < clickedKind.items(clicked, player).size();
     StorageStates.of(player).setSelectedItem(known ? selected : StorageGrid.NO_ITEM);
@@ -478,7 +478,7 @@ final class PinnedWindowEdit {
   /** A slot over one window slot's copy: it takes only what the window takes. */
   private final class CellSlot extends Slot {
     private CellSlot(ItemStack stack) {
-      super(new SimpleContainer(stack), 0, 0, 0);
+      super(new SimpleContainer(stack), 0, 0, 0, Slot.Section.CONTAINER);
     }
 
     @Override

@@ -13,6 +13,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
@@ -239,7 +240,7 @@ public final class StorageTooltips {
     if (stack.getItem() instanceof BlockItem blockItem
         && blockItem.getBlock() instanceof ShulkerBoxBlock shulkerBox) {
       DyeColor dye = shulkerBox.getColor();
-      return dye == null ? UNDYED_SHULKER_COLOR : ARGB.opaque(dye.getTextureDiffuseColor());
+      return dye == null ? UNDYED_SHULKER_COLOR : CommonColors.TEXTURE_TINT_COLORS.pick(dye);
     }
     return NO_TINT;
   }

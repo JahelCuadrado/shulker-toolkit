@@ -83,7 +83,6 @@ public final class StorageScreenHooks {
       AbstractContainerScreen<?> containerScreen,
       AbstractContainerScreenAccessor access) {
     StorageMouseActions actions = new StorageMouseActions(containerScreen, access);
-    access.shulkertoolkit$itemSlotMouseActions().addFirst(actions);
     ScreenMouseEvents.allowMouseClick(screen)
         .register(
             (current, event) ->
@@ -116,7 +115,12 @@ public final class StorageScreenHooks {
                 actions.onMouseScrolled(scrollX, scrollY, StorageMouseActions.CURSOR, carried);
                 return false;
               }
-              return true;
+              // Before the slot widgets, whose vanilla bundle actions would take a bundle's wheel.
+              Slot slot = ScreenSlots.at(containerScreen, access, mouseX, mouseY);
+              return slot == null
+                  || !slot.hasItem()
+                  || !actions.matches(slot)
+                  || !actions.onMouseScrolled(scrollX, scrollY, slot.index, slot.getItem());
             });
     ScreenKeyboardEvents.allowKeyPress(screen)
         .register(
@@ -129,12 +133,12 @@ public final class StorageScreenHooks {
                         (slot, stack) -> actions.onKeyPressed(event, slot, stack)));
     ScreenEvents.afterBackground(screen)
         .register(
-            (current, graphics, mouseX, mouseY, partialTick) ->
-                actions.onExtractBackground(graphics, mouseX, mouseY));
+            (current, graphics) ->
+                actions.onExtractBackground(graphics, graphics.mouseX(), graphics.mouseY()));
     ScreenEvents.afterForeground(screen)
         .register(
-            (current, graphics, mouseX, mouseY, partialTick) ->
-                actions.onExtractForeground(graphics, mouseX, mouseY));
+            (current, graphics) ->
+                actions.onExtractForeground(graphics, graphics.mouseX(), graphics.mouseY()));
   }
 
   /** One input offered to a container item's actions. */
@@ -155,7 +159,7 @@ public final class StorageScreenHooks {
         && input.consumes(StorageMouseActions.CURSOR, carried)) {
       return true;
     }
-    Slot slot = access.shulkertoolkit$hoveredSlot();
+    Slot slot = ScreenSlots.hovered(screen, access);
     return slot != null
         && slot.hasItem()
         && actions.matches(slot)

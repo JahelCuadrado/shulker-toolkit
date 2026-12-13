@@ -4,7 +4,7 @@ import com.einsteinmods.shulkertoolkit.client.config.SlotHighlight;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
@@ -156,7 +156,7 @@ final class ContainerTooltip extends CollapsibleTooltip {
   private static void extractHighlight(
       GuiGraphicsExtractor graphics, Identifier sprite, int slotX, int slotY, int height) {
     graphics.blitSprite(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         sprite,
         slotX - HIGHLIGHT_INSET,
         slotY - HIGHLIGHT_INSET,
@@ -205,7 +205,7 @@ final class ContainerTooltip extends CollapsibleTooltip {
       int width = columns * SLOT + 2 * BORDER - 2 * STARFIELD_INSET;
       int height = topHeight + rows * SLOT + fillerHeight + BORDER - 2 * STARFIELD_INSET;
       graphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           STARFIELD_TEXTURE,
           left + STARFIELD_INSET,
           top + STARFIELD_INSET,
@@ -264,16 +264,6 @@ final class ContainerTooltip extends CollapsibleTooltip {
   private static void blit(
       GuiGraphicsExtractor graphics, int x, int y, int u, int v, int w, int h, int color) {
     graphics.blit(
-        RenderPipelines.GUI_TEXTURED,
-        PANEL_TEXTURE,
-        x,
-        y,
-        u,
-        v,
-        w,
-        h,
-        TEXTURE_SIZE,
-        TEXTURE_SIZE,
-        color);
+        GuiPipeline.TEXTURED, PANEL_TEXTURE, x, y, u, v, w, h, TEXTURE_SIZE, TEXTURE_SIZE, color);
   }
 }
