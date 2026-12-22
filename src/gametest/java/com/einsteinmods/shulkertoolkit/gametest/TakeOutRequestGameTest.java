@@ -55,6 +55,18 @@ public final class TakeOutRequestGameTest {
     helper.succeed();
   }
 
+  /** Off is about pick-block only: Litematica still gets its block. */
+  @GameTest
+  public void requestStillTakesAStackWithPickOff(GameTestHelper helper) {
+    ServerPlayer player = playerWithStoneBox(helper, GameType.SURVIVAL);
+
+    request(player, new PlayerPreferences(PickMode.OFF, true));
+
+    ItemStack held = player.getMainHandItem();
+    helper.assertTrue(held.is(Items.STONE) && held.getCount() == MAX_STACK, "got " + held);
+    helper.succeed();
+  }
+
   @GameTest
   public void repeatedRequestDoesNotTakeTwice(GameTestHelper helper) {
     ServerPlayer player = playerWithStoneBox(helper, GameType.SURVIVAL);

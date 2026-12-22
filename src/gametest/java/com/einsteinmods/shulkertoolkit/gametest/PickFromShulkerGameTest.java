@@ -55,6 +55,22 @@ public final class PickFromShulkerGameTest {
   }
 
   @GameTest
+  public void offModeIsVanilla(GameTestHelper helper) {
+    ServerPlayer player =
+        ShulkerFixtures.player(
+            helper, GameType.SURVIVAL, new PlayerPreferences(PickMode.OFF, true));
+    ItemStack box = stoneBox();
+    player.getInventory().setItem(BOX_SLOT, box);
+
+    pickStone(helper, player);
+
+    helper.assertTrue(player.getMainHandItem().isEmpty(), "got " + player.getMainHandItem());
+    helper.assertTrue(
+        ShulkerFixtures.countInBox(box, Items.STONE) == BOX_STONE_TOTAL, "the box keeps its stone");
+    helper.succeed();
+  }
+
+  @GameTest
   public void singleItemModeTakesExactlyOne(GameTestHelper helper) {
     ServerPlayer player =
         ShulkerFixtures.player(

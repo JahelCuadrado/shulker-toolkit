@@ -5,6 +5,7 @@ import com.einsteinmods.shulkertoolkit.core.PickPlanner;
 import com.einsteinmods.shulkertoolkit.core.PickupStorage;
 import com.einsteinmods.shulkertoolkit.core.StorageSource;
 import com.einsteinmods.shulkertoolkit.server.EnderChestSync;
+import com.einsteinmods.shulkertoolkit.transfer.EnderPickRule;
 import com.einsteinmods.shulkertoolkit.transfer.StorageKind;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,11 +25,11 @@ import org.jspecify.annotations.Nullable;
 /**
  * The items a player's {@link CraftScope} reaches, read as numbered sources ({@link StorageSource}
  * order): the shulker boxes and bundles in inventory slots 0-35, the bundles inside those boxes,
- * and, while an ender chest item is in those slots, the ender chest's loose items, its boxes and
- * bundles and the bundles inside its boxes. Crafting from boxes, the pick from boxes and
- * Litematica's material list read through this one class, so counting and taking see the same items
- * with the same rules. Reads are side-agnostic; {@link #take} and {@link #store} change the
- * player's items (server).
+ * and, while an ender chest item is in those slots (and the player may use it), the ender chest's
+ * loose items, its boxes and bundles and the bundles inside its boxes. Crafting and trading from
+ * boxes, the pick from boxes and Litematica's material list read through this one class, so
+ * counting and taking see the same items with the same rules. Reads are side-agnostic; {@link
+ * #take} and {@link #store} change the player's items (server).
  *
  * <p>Only editable containers count, as clicks edit them ({@link StorageKind#allowModification}): a
  * box stacked with others, a box with more than 27 slots or a bundle stacked or with an invalid
@@ -62,7 +63,7 @@ public final class DepthStorage {
     this.player = player;
     this.inventory = player.getInventory().getNonEquipmentItems();
     this.enderChest = player.getEnderChestInventory();
-    this.sources = scope.deepest(carriesEnderChest(player)).end();
+    this.sources = scope.deepest(reachesEnderChest(player)).end();
   }
 
   /** Sources to read; source numbers run from 0 to this, exclusive. */
@@ -216,9 +217,13 @@ public final class DepthStorage {
 
   /**
    * Whether an ender chest item is in inventory slots 0-35 (a stack too: its contents live in the
-   * player); the ender chest is read only then.
+   * player) and the player may use it ({@link EnderPickRule}); the ender chest is read only then.
    */
-  public static boolean carriesEnderChest(Player player) {
+  public static boolean reachesEnderChest(Player player) {
+    return carriesEnderChest(player) && EnderPickRule.allowsUse(player);
+  }
+
+  private static boolean carriesEnderChest(Player player) {
     NonNullList<ItemStack> inventory = player.getInventory().getNonEquipmentItems();
     for (int slot = 0; slot < inventory.size(); slot++) {
       if (inventory.get(slot).is(Items.ENDER_CHEST)) {

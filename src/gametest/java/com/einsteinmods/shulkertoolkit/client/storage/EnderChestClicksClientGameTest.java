@@ -526,12 +526,14 @@ public final class EnderChestClicksClientGameTest implements FabricClientGameTes
         preferences.pickupOverflowToBoxes(),
         preferences.pickupDirectToBox(),
         preferences.craftFromBoxes(),
+        preferences.tradeFromBoxes(),
         preferences.craftDepth(),
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
         preferences.showEmptyBoxes(),
-        preferences.windowButtons());
+        preferences.windowButtons(),
+        preferences.requireSilkTouchPickaxe());
   }
 
   private static void reset(ClientGameTestContext context, TestServerContext server) {

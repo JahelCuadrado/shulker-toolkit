@@ -11,6 +11,7 @@
       "com.einsteinmods.shulkertoolkit.gametest.CraftLeftoversGameTest",
       "com.einsteinmods.shulkertoolkit.gametest.EnderChestSafetyGameTest",
       "com.einsteinmods.shulkertoolkit.gametest.EnderChestSyncGameTest",
+      "com.einsteinmods.shulkertoolkit.gametest.EnderPickRuleGameTest",
       "com.einsteinmods.shulkertoolkit.gametest.PickDepthGameTest",
       "com.einsteinmods.shulkertoolkit.gametest.PickFromShulkerGameTest",
       "com.einsteinmods.shulkertoolkit.gametest.PickupIntoBoxesGameTest",
@@ -19,12 +20,16 @@
       "com.einsteinmods.shulkertoolkit.gametest.PinnedWindowStationsGameTest",
       "com.einsteinmods.shulkertoolkit.gametest.ServerPolicyGameTest",
       "com.einsteinmods.shulkertoolkit.gametest.StorageClicksGameTest",
-      "com.einsteinmods.shulkertoolkit.gametest.TakeOutRequestGameTest"
+      "com.einsteinmods.shulkertoolkit.gametest.TakeOutRequestGameTest",
+      "com.einsteinmods.shulkertoolkit.gametest.TradeFromBoxesGameTest"
     ],
     "fabric-client-gametest": [
       "com.einsteinmods.shulkertoolkit.client.storage.EmptyBoxTooltipClientGameTest",
       "com.einsteinmods.shulkertoolkit.client.storage.EnderChestClicksClientGameTest",
-      "com.einsteinmods.shulkertoolkit.client.storage.PinnedStationsClientGameTest"
+      "com.einsteinmods.shulkertoolkit.client.storage.EnderPickRuleClientGameTest",
+      "com.einsteinmods.shulkertoolkit.client.storage.PinnedStationsClientGameTest",
+      "com.einsteinmods.shulkertoolkit.client.config.OptionDependenciesClientGameTest",
+      "com.einsteinmods.shulkertoolkit.client.config.PickaxeOptionClientGameTest"
     ]
   },
   "depends": {

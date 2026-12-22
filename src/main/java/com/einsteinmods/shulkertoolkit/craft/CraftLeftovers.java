@@ -51,7 +51,7 @@ public final class CraftLeftovers {
     Player player = inventory.player;
     CraftLedger ledger = ledgerOf(player.containerMenu);
     if (ledger != null) {
-      giveBack(player, ledger, stack);
+      giveBack(player, CraftFromBoxes.scopeFor(player), ledger, stack);
     }
     return stack;
   }
@@ -78,7 +78,7 @@ public final class CraftLeftovers {
       for (int index = 0; index < grid.size(); index++) {
         Slot slot = grid.get(index);
         if (slot.container == container) {
-          giveBack(player, ledger, slot.getItem());
+          giveBack(player, CraftFromBoxes.scopeFor(player), ledger, slot.getItem());
         }
       }
     }
@@ -101,14 +101,12 @@ public final class CraftLeftovers {
    * count, and shrinks {@code stack} by what was stored. Only into storage the player's scope reads
    * now: after the option, the depth or the carried ender chest changed, a placement that counted
    * the grid must still find the items ({@code ServerPlaceRecipe#moveItemToGrid} returns -1 and
-   * leaves the grid half placed otherwise). With crafting from boxes off, everything stays vanilla.
+   * leaves the grid half placed otherwise). With the feature off ({@code scope} null), everything
+   * stays vanilla. Shared with {@link TradeFromBoxes}, whose payment slots work the same way.
    */
-  private static void giveBack(Player player, CraftLedger ledger, ItemStack stack) {
-    if (stack.isEmpty()) {
-      return;
-    }
-    CraftScope scope = CraftFromBoxes.scopeFor(player);
-    if (scope == null) {
+  static void giveBack(
+      Player player, @Nullable CraftScope scope, CraftLedger ledger, ItemStack stack) {
+    if (stack.isEmpty() || scope == null) {
       return;
     }
     @Nullable DepthStorage storage = null;

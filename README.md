@@ -40,11 +40,17 @@ Fabric mod for Minecraft 26.3 or 26.4.
 - **Craft from your boxes:** the recipe book counts the materials inside your shulker boxes and
   takes them out for you; when you clear the grid, whatever it took goes back into the box it came
   from.
+- **Pay villagers from your boxes:** click a trade and the payment comes out of your shulker boxes too;
+  what is left goes back to its box. Only plain items are paid, never enchanted, renamed or damaged
+  ones.
 - **Pick block from your boxes:** middle-click a block you only have inside a shulker box and you
-  get it in your hand: one block or a full stack, your choice.
-- **Choose how deep to look:** one setting for crafting, pick block and Litematica, with three
-  levels: the boxes and bundles in your inventory; then the bundles inside those boxes and
+  get it in your hand: one block or a full stack, your choice, or switch it off.
+- **Choose how deep to look:** one setting for crafting, trading, pick block and Litematica, with
+  three levels: the boxes and bundles in your inventory; then the bundles inside those boxes and
   everything in your ender chest; then the bundles inside the boxes in your ender chest.
+- **Ender chest needs Silk Touch (optional, off by default):** using your ender chest from the
+  inventory takes a pickaxe with Silk Touch on you, and opening its window wears it like mining one
+  block.
 - **Auto refill:** when the stack in your hand runs out (blocks, food, potions), it refills from
   your shulker boxes.
 - **Pick up into boxes (optional, off by default):** send items into your boxes when your inventory
@@ -77,9 +83,14 @@ the icon markers. Server owners can turn features off for other players in
   "allowSingleItemMovement": true,
   "allowPickupIntoBoxes": true,
   "allowCraftFromBoxes": true,
-  "allowPinnedWindows": true
+  "allowPinnedWindows": true,
+  "requireSilkTouchPickaxe": false
 }
 ```
+
+`allowCraftFromBoxes` covers villager trades too. `requireSilkTouchPickaxe` makes every player follow
+the Silk Touch rule for the ender chest; players who still have version 1.3.1 or older then cannot use
+its window, so ask them to update.
 
 ## Requirements
 

@@ -3,6 +3,7 @@ package com.einsteinmods.shulkertoolkit.client;
 import com.einsteinmods.shulkertoolkit.client.config.ClientSettingsFile;
 import com.einsteinmods.shulkertoolkit.client.storage.CollapsibleTooltip;
 import com.einsteinmods.shulkertoolkit.client.storage.EnderMenuScreen;
+import com.einsteinmods.shulkertoolkit.client.storage.PinnedWindows;
 import com.einsteinmods.shulkertoolkit.client.storage.StorageFillBar;
 import com.einsteinmods.shulkertoolkit.client.storage.StorageIndicator;
 import com.einsteinmods.shulkertoolkit.client.storage.StorageInput;
@@ -12,8 +13,10 @@ import com.einsteinmods.shulkertoolkit.client.storage.StorageTooltips;
 import com.einsteinmods.shulkertoolkit.config.JsonConfigFile;
 import com.einsteinmods.shulkertoolkit.craft.CraftFromBoxes;
 import com.einsteinmods.shulkertoolkit.network.EnderContentsPayload;
+import com.einsteinmods.shulkertoolkit.network.EnderPickPayload;
 import com.einsteinmods.shulkertoolkit.network.EnderSlotPayload;
 import com.einsteinmods.shulkertoolkit.network.ServerPolicyPayload;
+import com.einsteinmods.shulkertoolkit.transfer.EnderPickRule;
 import com.einsteinmods.shulkertoolkit.transfer.StorageClicks;
 import com.einsteinmods.shulkertoolkit.transfer.StorageStates;
 import com.einsteinmods.shulkertoolkit.transfer.TransferGate;
@@ -58,6 +61,7 @@ public final class ShulkerToolkitClient implements ClientModInitializer {
         state::enderPreviewAllowed,
         () -> state.preferences().bundleInteractions(),
         () -> state.preferences().enderChestInteractions() && !EnderMenuScreen.isOpen());
+    EnderPickRule.installClientCheck(state::silkTouchPickaxeRequired);
     CraftFromBoxes.installClientCheck(state::craftScope);
     StorageClicks.installClientSoundMute(StorageMouseActions::draggingOnOpenScreen);
     StorageScreenHooks.register();
@@ -67,7 +71,17 @@ public final class ShulkerToolkitClient implements ClientModInitializer {
         data -> data instanceof CollapsibleTooltip tooltip ? tooltip : null);
 
     ClientPlayNetworking.registerGlobalReceiver(
-        ServerPolicyPayload.TYPE, (payload, context) -> state.onServerPolicy(payload.policy()));
+        ServerPolicyPayload.TYPE,
+        (payload, context) -> {
+          PinnedWindows.onServerChanged();
+          state.onServerPolicy(payload.policy());
+        });
+    ClientPlayNetworking.registerGlobalReceiver(
+        EnderPickPayload.RULE, (payload, context) -> state.onPickaxePolicy(payload.flag()));
+    ClientPlayNetworking.registerGlobalReceiver(
+        EnderPickPayload.WINDOW,
+        (payload, context) ->
+            PinnedWindows.closeRefusedEnderWindows(payload.flag(), payload.opening()));
     ClientPlayNetworking.registerGlobalReceiver(
         EnderContentsPayload.TYPE,
         (payload, context) -> setEnderContents(context.player(), payload.items()));
@@ -85,6 +99,7 @@ public final class ShulkerToolkitClient implements ClientModInitializer {
           state.onDisconnect();
           StorageStates.clearClient();
           StorageScreenHooks.reset();
+          PinnedWindows.onServerChanged();
           StorageTooltips.clear();
           StorageFillBar.clear();
           StorageIndicator.clear();

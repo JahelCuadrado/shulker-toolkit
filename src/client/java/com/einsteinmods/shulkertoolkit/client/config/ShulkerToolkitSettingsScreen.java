@@ -13,6 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
@@ -54,6 +56,11 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
   private static final String KEY_PREFIX = "config.shulkertoolkit.";
   private static final String DESCRIPTION_SUFFIX = ".description";
   private static final String TOOLTIP_SUFFIX = ".tooltip";
+  private static final String SILK_TOUCH_PICKAXE = "require_silk_touch_pickaxe";
+
+  /** Why an option the server decides is locked. */
+  private static final String FORCED_SUFFIX = ".forced";
+
   private static final String PICK_MODE_KEY = KEY_PREFIX + "pick_mode";
   private static final String SHOW_MODE_PREFIX = KEY_PREFIX + "show_mode.";
 
@@ -105,12 +112,14 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
   private final TickBoxControl nestedItemTooltips;
   private final TickBoxControl bundleInteractions;
   private final TickBoxControl enderChestInteractions;
+  private final TickBoxControl requireSilkTouchPickaxe;
   private final CyclingControl<PickMode> pickMode;
   private final TickBoxControl autoRefill;
   private final TickBoxControl litematicaAutoTakeOut;
   private final TickBoxControl pickupOverflowToBoxes;
   private final TickBoxControl pickupDirectToBox;
   private final TickBoxControl craftFromBoxes;
+  private final TickBoxControl tradeFromBoxes;
   private final CyclingControl<CraftDepth> craftDepth;
   private final TickBoxControl pinnedWindows;
   private final TickBoxControl pinnedWindowSounds;
@@ -207,6 +216,15 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
             "ender_chest_interactions",
             current.enderChestInteractions(),
             defaults.enderChestInteractions());
+    requireSilkTouchPickaxe =
+        toggle(
+            SILK_TOUCH_PICKAXE,
+            current.requireSilkTouchPickaxe(),
+            defaults.requireSilkTouchPickaxe());
+    if (state.silkTouchPickaxeForced()) {
+      requireSilkTouchPickaxe.lockOn(
+          Component.translatable(KEY_PREFIX + SILK_TOUCH_PICKAXE + FORCED_SUFFIX));
+    }
     pickMode =
         register(
             new CyclingControl<>(
@@ -233,6 +251,8 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
         toggle("pickup_direct_to_box", current.pickupDirectToBox(), defaults.pickupDirectToBox());
     craftFromBoxes =
         toggle("craft_from_boxes", current.craftFromBoxes(), defaults.craftFromBoxes());
+    tradeFromBoxes =
+        toggle("trade_from_boxes", current.tradeFromBoxes(), defaults.tradeFromBoxes());
     craftDepth =
         cycle(
             "craft_depth",
@@ -280,6 +300,8 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
                   key -> updateButtons())));
     }
 
+    declareDependencies(keyMappings);
+
     description = new OptionDescriptionPanel(font, itemStorageTooltip);
     list = new SettingsList(minecraft, description::show);
     list.addGroup(group("tooltips"), groupDescription("tooltips"));
@@ -293,22 +315,23 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
     list.addGroup(group("moving_items"), groupDescription("moving_items"));
     list.addOption(bundleInteractions);
     list.addOption(enderChestInteractions);
+    list.addOption(requireSilkTouchPickaxe);
     list.addOption(controlScheme);
     list.addOption(verticalTooltipScrolling);
     list.addOption(singleItemMovement);
-    list.addGroup(group("pick_refill"), groupDescription("pick_refill"));
+    list.addGroup(group("from_boxes"), groupDescription("from_boxes"));
+    list.addOption(craftFromBoxes);
+    list.addOption(tradeFromBoxes);
     list.addOption(pickMode);
-    list.addOption(autoRefill);
     // Only meaningful with Litematica installed; otherwise the saved value is kept untouched.
     if (LitematicaCompat.isInstalled()) {
       list.addOption(litematicaAutoTakeOut);
     }
+    list.addOption(craftDepth);
+    list.addOption(autoRefill);
     list.addGroup(group("pickup"), groupDescription("pickup"));
     list.addOption(pickupOverflowToBoxes);
     list.addOption(pickupDirectToBox);
-    list.addGroup(group("crafting"), groupDescription("crafting"));
-    list.addOption(craftFromBoxes);
-    list.addOption(craftDepth);
     list.addGroup(group("pinned_windows"), groupDescription("pinned_windows"));
     list.addOption(pinnedWindows);
     list.addOption(pinnedWindowSounds);
@@ -321,6 +344,59 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
     undo = Button.builder(UNDO, button -> undoAll()).tooltip(UNDO_TOOLTIP).build();
     saveOrDone = Button.builder(CommonComponents.GUI_DONE, button -> saveOrDone()).build();
     updateButtons();
+  }
+
+  /**
+   * Which options do nothing under the edited values of others: their rows are greyed out. Keep in
+   * step with where each option is read ({@code StorageInput}, {@code StorageTooltips}, {@code
+   * PinnedWindows}, {@code EnderPickRule}'s callers).
+   */
+  private void declareDependencies(ShulkerToolkitKeyMappings keyMappings) {
+    BooleanSupplier contentsShown = () -> itemStorageTooltip.get() != ShowMode.NEVER;
+    itemStorageColors.dependOn(
+        () -> contentsShown.getAsBoolean() || pinnedWindows.get(),
+        itemStorageTooltip,
+        pinnedWindows);
+    showEmptyBoxes.dependOn(contentsShown, itemStorageTooltip);
+    itemStorageHighlightSprite.dependOn(contentsShown, itemStorageTooltip);
+    itemHeldByCursorTooltip.dependOn(contentsShown, itemStorageTooltip);
+    nestedItemTooltips.dependOn(contentsShown, itemStorageTooltip);
+    verticalTooltipScrolling.dependOn(contentsShown, itemStorageTooltip);
+
+    // Litematica's Easy Place and material list have no switch here and always read the level. Its
+    // description names what uses it, so it needs no reason on top.
+    boolean litematica = LitematicaCompat.isInstalled();
+    BooleanSupplier depthRead =
+        () ->
+            litematica
+                || craftFromBoxes.get()
+                || tradeFromBoxes.get()
+                || pickMode.get() != PickMode.OFF;
+    craftDepth.dependOn(depthRead);
+    requireSilkTouchPickaxe.dependOn(
+        () ->
+            enderChestInteractions.get()
+                || pinnedWindows.get()
+                || (depthRead.getAsBoolean() && craftDepth.get() != CraftDepth.SHALLOW),
+        enderChestInteractions,
+        pinnedWindows,
+        craftDepth);
+
+    pinnedWindowSounds.dependOn(pinnedWindows::get, pinnedWindows);
+    windowButtons.dependOn(pinnedWindows::get, pinnedWindows);
+    maxPinnedWindows.dependOn(pinnedWindows::get, pinnedWindows);
+
+    keyControl(keyMappings.toggleContents())
+        .dependOn(() -> itemStorageTooltip.get() == ShowMode.KEY, itemStorageTooltip);
+    keyControl(keyMappings.toggleCursorTooltip())
+        .dependOn(
+            () -> contentsShown.getAsBoolean() && itemHeldByCursorTooltip.get() == ShowMode.KEY,
+            itemStorageTooltip,
+            itemHeldByCursorTooltip);
+  }
+
+  private KeyBindControl keyControl(KeyMapping mapping) {
+    return Objects.requireNonNull(keyControls.get(mapping));
   }
 
   @Override
@@ -511,20 +587,26 @@ public final class ShulkerToolkitSettingsScreen extends Screen {
         pickupOverflowToBoxes.get(),
         pickupDirectToBox.get(),
         craftFromBoxes.get(),
+        tradeFromBoxes.get(),
         craftDepth.get(),
         pinnedWindows.get(),
         pinnedWindowSounds.get(),
         maxPinnedWindows.get(),
         showEmptyBoxes.get(),
-        windowButtons.get());
+        windowButtons.get(),
+        requireSilkTouchPickaxe.get());
   }
 
   private boolean hasPendingChanges() {
     return controls.stream().anyMatch(OptionControl::isChanged);
   }
 
-  /** Button labels follow YACL: Save Changes / Done, Cancel / Reset; Undo only with changes. */
+  /**
+   * After any change: which rows have an effect, and the button labels, which follow YACL: Save
+   * Changes / Done, Cancel / Reset; Undo only with changes.
+   */
   private void updateButtons() {
+    controls.forEach(OptionControl::refreshAvailability);
     boolean pending = hasPendingChanges();
     saveOrDone.setMessage(pending ? SAVE : CommonComponents.GUI_DONE);
     saveOrDone.setTooltip(pending ? SAVE_TOOLTIP : DONE_TOOLTIP);

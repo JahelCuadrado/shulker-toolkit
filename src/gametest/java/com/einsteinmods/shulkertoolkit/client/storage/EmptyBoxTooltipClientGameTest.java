@@ -322,12 +322,14 @@ public final class EmptyBoxTooltipClientGameTest implements FabricClientGameTest
         preferences.pickupOverflowToBoxes(),
         preferences.pickupDirectToBox(),
         preferences.craftFromBoxes(),
+        preferences.tradeFromBoxes(),
         preferences.craftDepth(),
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
         preferences.showEmptyBoxes(),
-        preferences.windowButtons());
+        preferences.windowButtons(),
+        preferences.requireSilkTouchPickaxe());
   }
 
   /** {@code preferences} with the two interaction options as given. */
@@ -351,12 +353,14 @@ public final class EmptyBoxTooltipClientGameTest implements FabricClientGameTest
         preferences.pickupOverflowToBoxes(),
         preferences.pickupDirectToBox(),
         preferences.craftFromBoxes(),
+        preferences.tradeFromBoxes(),
         preferences.craftDepth(),
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
         preferences.showEmptyBoxes(),
-        preferences.windowButtons());
+        preferences.windowButtons(),
+        preferences.requireSilkTouchPickaxe());
   }
 
   private static void expect(boolean condition, String message) {

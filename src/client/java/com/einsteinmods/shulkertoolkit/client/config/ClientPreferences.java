@@ -35,7 +35,9 @@ import com.einsteinmods.shulkertoolkit.core.PlayerPreferences;
  *     (server-backed)
  * @param craftFromBoxes the recipe book of the crafting table and the inventory counts and takes
  *     ingredients from shulker boxes (server-backed)
- * @param craftDepth where crafting from boxes looks (server-backed)
+ * @param tradeFromBoxes clicking a trade takes its payment from shulker boxes; reaches the server
+ *     on its own ({@code TradeOptionPayload}), as {@code PlayerPreferencesPayload} keeps its format
+ * @param craftDepth where crafting, trading, picks and Litematica look (server-backed)
  * @param pinnedWindows middle click pins a container item's window next to a container screen
  *     (server-backed: each click is checked by the server)
  * @param pinnedWindowSounds pinning a window plays its container's opening sound
@@ -44,6 +46,9 @@ import com.einsteinmods.shulkertoolkit.core.PlayerPreferences;
  * @param showEmptyBoxes an empty shulker box or ender chest still shows its (empty) grid
  * @param windowButtons pinned windows show their sort, stack in and move all buttons (off by
  *     default)
+ * @param requireSilkTouchPickaxe using the ender chest item needs a pickaxe with Silk Touch in the
+ *     inventory, and opening its window wears it (off by default); reaches the server on its own
+ *     ({@code EnderPickPayload}), as {@code PlayerPreferencesPayload} keeps its format
  */
 public record ClientPreferences(
     ShowMode itemStorageTooltip,
@@ -63,12 +68,14 @@ public record ClientPreferences(
     boolean pickupOverflowToBoxes,
     boolean pickupDirectToBox,
     boolean craftFromBoxes,
+    boolean tradeFromBoxes,
     CraftDepth craftDepth,
     boolean pinnedWindows,
     boolean pinnedWindowSounds,
     int maxPinnedWindows,
     boolean showEmptyBoxes,
-    boolean windowButtons) {
+    boolean windowButtons,
+    boolean requireSilkTouchPickaxe) {
   public static final int MIN_PINNED_WINDOWS = 1;
   public static final int MAX_PINNED_WINDOWS = PinnedPaths.MAX_DEPTH;
   public static final int DEFAULT_MAX_PINNED_WINDOWS = 3;
@@ -92,10 +99,12 @@ public record ClientPreferences(
           PlayerPreferences.DEFAULTS.pickupOverflowToBoxes(),
           PlayerPreferences.DEFAULTS.pickupDirectToBox(),
           PlayerPreferences.DEFAULTS.craftFromBoxes(),
+          true,
           PlayerPreferences.DEFAULTS.craftDepth(),
           true,
           true,
           DEFAULT_MAX_PINNED_WINDOWS,
+          false,
           false,
           false);
 
@@ -118,12 +127,14 @@ public record ClientPreferences(
         pickupOverflowToBoxes,
         pickupDirectToBox,
         craftFromBoxes,
+        tradeFromBoxes,
         craftDepth,
         pinnedWindows,
         pinnedWindowSounds,
         maxPinnedWindows,
         showEmptyBoxes,
-        windowButtons);
+        windowButtons,
+        requireSilkTouchPickaxe);
   }
 
   public ClientPreferences withAutoRefill(boolean newAutoRefill) {
@@ -145,12 +156,14 @@ public record ClientPreferences(
         pickupOverflowToBoxes,
         pickupDirectToBox,
         craftFromBoxes,
+        tradeFromBoxes,
         craftDepth,
         pinnedWindows,
         pinnedWindowSounds,
         maxPinnedWindows,
         showEmptyBoxes,
-        windowButtons);
+        windowButtons,
+        requireSilkTouchPickaxe);
   }
 
   public ClientPreferences withShowEmptyBoxes(boolean newShowEmptyBoxes) {
@@ -172,12 +185,14 @@ public record ClientPreferences(
         pickupOverflowToBoxes,
         pickupDirectToBox,
         craftFromBoxes,
+        tradeFromBoxes,
         craftDepth,
         pinnedWindows,
         pinnedWindowSounds,
         maxPinnedWindows,
         newShowEmptyBoxes,
-        windowButtons);
+        windowButtons,
+        requireSilkTouchPickaxe);
   }
 
   public PlayerPreferences toPlayer() {

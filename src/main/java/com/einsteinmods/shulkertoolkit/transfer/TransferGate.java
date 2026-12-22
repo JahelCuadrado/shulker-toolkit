@@ -70,6 +70,15 @@ public final class TransferGate {
             && !showsEnderInventory(serverPlayer);
   }
 
+  /**
+   * {@link #allowsKind} for an action that moves items, not one that only looks: the ender chest
+   * also needs a pickaxe while {@link EnderPickRule} is active. Per action, never per frame.
+   */
+  public static boolean allowsUse(Player player, StorageKind kind) {
+    return allowsKind(player, kind)
+        && (kind != StorageKind.ENDER_CHEST || EnderPickRule.allowsUse(player));
+  }
+
   private static boolean showsEnderInventory(Player player) {
     return player.containerMenu instanceof ChestMenu menu
         && menu.getContainer() == player.getEnderChestInventory();

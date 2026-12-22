@@ -83,10 +83,12 @@ class ClientSettingsFileTest {
             false,
             false,
             true,
+            true,
             CraftDepth.SHALLOW,
             true,
             true,
             3,
+            false,
             false,
             false),
         ClientPreferences.DEFAULTS);
@@ -112,6 +114,12 @@ class ClientSettingsFileTest {
   void filesWithoutShowEmptyBoxesKeepEmptyBoxesHidden(@TempDir Path directory) throws IOException {
     assertFalse(loadFrom(directory, PARTIAL_JSON).showEmptyBoxes());
     assertFalse(loadFrom(directory, VERSION_1_JSON).showEmptyBoxes());
+  }
+
+  @Test
+  void filesWithoutThePickaxeRuleLeaveItOff(@TempDir Path directory) throws IOException {
+    assertFalse(loadFrom(directory, PARTIAL_JSON).requireSilkTouchPickaxe());
+    assertFalse(loadFrom(directory, VERSION_1_JSON).requireSilkTouchPickaxe());
   }
 
   @Test
@@ -244,6 +252,18 @@ class ClientSettingsFileTest {
     assertEquals(ClientPreferences.DEFAULTS.showEmptyBoxes(), loaded.showEmptyBoxes());
   }
 
+  /** 1.3 had one option for both: turning it off must not turn trades from boxes on. */
+  @Test
+  void tradingFollowsCraftingInFilesFromBeforeItsOption(@TempDir Path directory)
+      throws IOException {
+    assertEquals(false, loadFrom(directory, "{\"craftFromBoxes\": false}").tradeFromBoxes());
+    assertEquals(true, loadFrom(directory, "{\"craftFromBoxes\": true}").tradeFromBoxes());
+    assertEquals(
+        true,
+        loadFrom(directory, "{\"craftFromBoxes\": false, \"tradeFromBoxes\": true}")
+            .tradeFromBoxes());
+  }
+
   @Test
   void savedPreferencesLoadBack(@TempDir Path directory) {
     ClientPreferences preferences =
@@ -265,12 +285,14 @@ class ClientSettingsFileTest {
             true,
             true,
             false,
+            true,
             CraftDepth.DEEPEST,
             false,
             false,
             6,
             true,
-            false);
+            false,
+            true);
     file(directory).save(ClientSettingsFile.from(preferences));
 
     assertEquals(preferences, file(directory).load().toPreferences());

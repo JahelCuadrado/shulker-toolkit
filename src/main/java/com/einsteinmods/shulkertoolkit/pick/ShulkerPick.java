@@ -73,11 +73,11 @@ public final class ShulkerPick {
   /**
    * Hook for vanilla {@code ServerGamePacketListenerImpl#tryPickItem} when {@code
    * Inventory#findSlotMatchingItem} found no loose stack: {@link #pickIfAllowed} with the player's
-   * session. Players whose client lacks the mod get vanilla.
+   * session. Players whose client lacks the mod or who turned picks off get vanilla.
    */
   public static void onPickNotInInventory(ServerPlayer player, ItemStack picked) {
     PlayerSession session = ServerPlayerSessions.modClientSession(player.getUUID());
-    if (session != null) {
+    if (session != null && session.preferences().pickMode() != PickMode.OFF) {
       pickIfAllowed(player, picked, session.policy(), session.preferences());
     }
   }

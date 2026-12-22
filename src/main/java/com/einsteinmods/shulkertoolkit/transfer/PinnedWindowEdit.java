@@ -171,7 +171,7 @@ final class PinnedWindowEdit {
     boolean bundle = kind == StorageKind.BUNDLE;
     if (carriedKind == null
         || !carriedKind.allowModification(carried)
-        || !TransferGate.allowsKind(player, carriedKind)
+        || !TransferGate.allowsUse(player, carriedKind)
         || index >= slots.size()
         || (index < 0 && (!bundle || index != BUNDLE_FREE_PART))) {
       return false;

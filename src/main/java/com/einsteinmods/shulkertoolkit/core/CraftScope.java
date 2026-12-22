@@ -3,9 +3,10 @@ package com.einsteinmods.shulkertoolkit.core;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Which containers one player's {@link CraftDepth} reads, for crafting from boxes, the pick from
- * boxes and Litematica's material list: always the shulker boxes and bundles in the inventory, plus
- * what the depth and the server allow. Constants only, so resolving allocates nothing.
+ * Which containers one player's {@link CraftDepth} reads, for crafting and trading from boxes, the
+ * pick from boxes and Litematica's material list: always the shulker boxes and bundles in the
+ * inventory, plus what the depth and the server allow. Constants only, so resolving allocates
+ * nothing.
  */
 public enum CraftScope {
   INVENTORY(StorageSource.INVENTORY_CONTAINER, StorageSource.INVENTORY_CONTAINER),

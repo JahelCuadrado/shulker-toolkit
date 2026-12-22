@@ -135,7 +135,10 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     return matches(slot.getItem());
   }
 
-  /** A container item the server lets this player edit. */
+  /**
+   * A container item the server lets this player look into and select in; the actions that move
+   * items also ask {@code TransferGate#allowsUse}.
+   */
   public boolean matches(ItemStack stack) {
     StorageKind kind = StorageKind.of(stack);
     LocalPlayer player = minecraft.player;
@@ -157,7 +160,8 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
         && clickedKind != null
         && StorageInput.singleItemMovement()
         && clickedKind.allowModification(stack)
-        && browsable(clickedKind, slot, slotIndex, stack, player)) {
+        && browsable(clickedKind, slot, slotIndex, stack, player)
+        && TransferGate.allowsUse(player, clickedKind)) {
       int wheel = wheel(scrollX, scrollY);
       if (wheel != 0) {
         boolean left = wheel <= 0;
@@ -216,7 +220,10 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     }
     clearDragging();
     StorageKind kind = StorageKind.of(stack);
-    if (kind != null && matches(stack) && kind.allowModification(stack)) {
+    if (kind != null
+        && matches(stack)
+        && kind.allowModification(stack)
+        && TransferGate.allowsUse(player, kind)) {
       Slot slot = ScreenSlots.at(screen, access, event.x(), event.y());
       if (slot != null) {
         clickAction = dragAction(event.button(), slot.getItem(), kind, stack, player);
@@ -268,7 +275,9 @@ public final class StorageMouseActions implements ItemSlotMouseAction {
     if (slot == null || !screen.getMenu().canDragTo(slot) || allDraggingSlots.contains(slot)) {
       return false;
     }
-    if (dragApplies(clickAction, slot.getItem(), kind, stack, player)) {
+    // Checked per slot: the drag itself can put the pickaxe the ender chest needs into it.
+    if (dragApplies(clickAction, slot.getItem(), kind, stack, player)
+        && TransferGate.allowsUse(player, kind)) {
       clickedDraggingSlots.add(slot);
       access.shulkertoolkit$slotClicked(
           ScreenSlots.widgetOf(screen, slot),

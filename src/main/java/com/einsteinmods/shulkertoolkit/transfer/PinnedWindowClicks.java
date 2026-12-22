@@ -56,7 +56,8 @@ public final class PinnedWindowClicks {
   }
 
   /**
-   * Applies one click with {@code policy} (GameTests: mock players have no mod channels).
+   * Applies one click with {@code policy} (GameTests: mock players have no mod channels). The
+   * pickaxe rule comes from the player's session ({@link EnderPickRule}), as its paid opening.
    *
    * @return whether the click passed every check (it may still have moved nothing)
    */
@@ -89,6 +90,10 @@ public final class PinnedWindowClicks {
     }
     Chain chain = Chain.resolve(player, root.getItem(), levels, policy);
     if (chain == null) {
+      return false;
+    }
+    if (chain.throughEnderChest() && !EnderPickRule.allowsWindowClick(player)) {
+      EnderPickRule.refuseWindow(player);
       return false;
     }
     StorageKind kind = chain.kinds[depth - 1];
@@ -257,10 +262,8 @@ public final class PinnedWindowClicks {
       return edit.stackedOnOther(
           payload.slot(), primary, payload.selected(), player, commit.heldEffects);
     }
-    for (StorageKind level : chain.kinds) {
-      if (level == StorageKind.ENDER_CHEST) {
-        return false;
-      }
+    if (chain.throughEnderChest()) {
+      return false;
     }
     List<ItemStack> live = player.getEnderChestInventory().getItems();
     List<ItemStack> staged = new ArrayList<>(live.size());
@@ -537,6 +540,16 @@ public final class PinnedWindowClicks {
       this.stacks = stacks;
       this.kinds = kinds;
       this.items = items;
+    }
+
+    /** Whether the path passes through the ender chest (its own window or an item inside it). */
+    boolean throughEnderChest() {
+      for (StorageKind level : kinds) {
+        if (level == StorageKind.ENDER_CHEST) {
+          return true;
+        }
+      }
+      return false;
     }
 
     static @Nullable Chain resolve(
