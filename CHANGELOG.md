@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 — 2026-12-22
+
+- **Fix:** spectators and dead players can no longer take, move or drop items through middle-click
+  windows, or take items out of boxes through Litematica.
+
+The fix works on the server: if you run one with the mod, update it to 1.3.1.
+
 ## 1.3.0 — 2026-12-13
 
 - **Windows that work like your inventory:** drag across a window's slots to spread items,

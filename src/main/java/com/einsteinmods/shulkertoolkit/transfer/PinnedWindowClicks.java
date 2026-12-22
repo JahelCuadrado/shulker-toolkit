@@ -37,12 +37,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * Server side of pinned window clicks ({@link PinnedWindowClickPayload}), as vanilla {@code
  * ServerGamePacketListenerImpl#handleContainerClick} applies one menu click: the server finds the
- * container item again from the path, checks every level (same item, a single one or ender chests,
- * editable, kind allowed), edits copies ({@link PinnedWindowEdit}), writes the result back up the
- * path and only then commits everything at once; vanilla's menu sync then sends the changed slots
- * and cursor. A click that fails a check changes nothing, so a box that moved, was dropped or
- * changed meanwhile can never duplicate items. Server thread only; work is bounded by the path (up
- * to 6 levels) and the slots involved.
+ * container item again from the path (after vanilla's own refusals: spectators, dead players, a
+ * menu no longer valid), checks every level (same item, a single one or ender chests, editable,
+ * kind allowed), edits copies ({@link PinnedWindowEdit}), writes the result back up the path and
+ * only then commits everything at once; vanilla's menu sync then sends the changed slots and
+ * cursor. A click that fails a check changes nothing, so a box that moved, was dropped or changed
+ * meanwhile can never duplicate items. Server thread only; work is bounded by the path (up to 6
+ * levels) and the slots involved.
  */
 public final class PinnedWindowClicks {
   private PinnedWindowClicks() {}
@@ -69,6 +70,13 @@ public final class PinnedWindowClicks {
         || !supports(menu)
         || !PinnedPaths.isValidDepth(depth)
         || !payload.action().accepts(payload.button())) {
+      return false;
+    }
+    if (player.isSpectator() || player.isDeadOrDying()) {
+      menu.sendAllDataToRemote();
+      return false;
+    }
+    if (!menu.stillValid(player)) {
       return false;
     }
     int rootIndex = levels.getFirst().index();
