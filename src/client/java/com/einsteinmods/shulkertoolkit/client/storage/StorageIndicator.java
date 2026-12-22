@@ -1,6 +1,7 @@
 package com.einsteinmods.shulkertoolkit.client.storage;
 
 import com.einsteinmods.shulkertoolkit.ShulkerToolkit;
+import com.einsteinmods.shulkertoolkit.transfer.EnderPickRule;
 import com.einsteinmods.shulkertoolkit.transfer.StorageKind;
 import com.einsteinmods.shulkertoolkit.transfer.TransferGate;
 import java.util.Arrays;
@@ -62,6 +63,11 @@ public final class StorageIndicator {
   private static @Nullable AbstractContainerScreen<?> screenBeingDrawn;
   private static int plusWidth = -1;
 
+  /** {@code Inventory#getTimesChanged} when the pickaxe was last looked for, and the answer. */
+  private static int pickaxeCheckedAt = -1;
+
+  private static boolean pickaxeCarried;
+
   private StorageIndicator() {}
 
   /** Set around vanilla {@code AbstractContainerScreen#extractSlot}; null after it. */
@@ -93,6 +99,7 @@ public final class StorageIndicator {
         || !StorageInput.preferences().iconMarker().showsIndicator()
         || !TransferGate.allows(player)
         || !TransferGate.allowsKind(player, kind)
+        || (kind == StorageKind.ENDER_CHEST && !enderChestUsable(player))
         || !kind.allowModification(stack)
         || !slot.allowModification(player)
         || (screen instanceof CreativeModeInventoryScreen
@@ -109,6 +116,22 @@ public final class StorageIndicator {
     graphics.text(font, PLUS, x + TEXT_RIGHT - plusWidth, y + TEXT_TOP, color, true);
   }
 
+  /**
+   * {@link EnderPickRule#allowsUse}, read again only when the inventory changed: two comparisons
+   * per frame while the rule is active and the cursor holds an item.
+   */
+  private static boolean enderChestUsable(Player player) {
+    if (!EnderPickRule.isActive(player)) {
+      return true;
+    }
+    int changes = player.getInventory().getTimesChanged();
+    if (changes != pickaxeCheckedAt) {
+      pickaxeCheckedAt = changes;
+      pickaxeCarried = EnderPickRule.allowsUse(player);
+    }
+    return pickaxeCarried;
+  }
+
   /** The eye of a pinned window over the item drawn at ({@code x}, {@code y}). */
   static void extractEye(GuiGraphicsExtractor graphics, int x, int y) {
     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EYE, x + EYE_LEFT, y, EYE_WIDTH, EYE_HEIGHT);
@@ -117,6 +140,7 @@ public final class StorageIndicator {
   public static void clear() {
     Arrays.fill(CACHED_CONTENTS, null);
     Arrays.fill(CACHED_CARRIED, null);
+    pickaxeCheckedAt = -1;
   }
 
   private static int color(StorageKind kind, ItemStack stack, ItemStack carried, Player player) {

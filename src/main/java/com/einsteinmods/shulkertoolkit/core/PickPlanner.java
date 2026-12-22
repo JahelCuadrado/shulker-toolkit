@@ -45,7 +45,7 @@ public final class PickPlanner {
    */
   public record Placement(int hotbarSlot, int displacedTo) {}
 
-  /** Items one pick takes: one, or a full stack of {@code maxStackSize}. */
+  /** Items one take-out takes: one, or a full stack of {@code maxStackSize} (also when off). */
   public static int wantedAmount(PickMode mode, int maxStackSize) {
     return mode == PickMode.SINGLE_ITEM ? SINGLE_ITEM_AMOUNT : Math.max(1, maxStackSize);
   }

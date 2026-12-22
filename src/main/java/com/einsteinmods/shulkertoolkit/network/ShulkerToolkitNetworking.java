@@ -6,6 +6,7 @@ import com.einsteinmods.shulkertoolkit.core.StorageGrid;
 import com.einsteinmods.shulkertoolkit.pick.ShulkerPick;
 import com.einsteinmods.shulkertoolkit.server.EnderChestSync;
 import com.einsteinmods.shulkertoolkit.server.ServerPlayerSessions;
+import com.einsteinmods.shulkertoolkit.transfer.EnderPickRule;
 import com.einsteinmods.shulkertoolkit.transfer.PinnedWindowClicks;
 import com.einsteinmods.shulkertoolkit.transfer.StorageKind;
 import com.einsteinmods.shulkertoolkit.transfer.StorageStates;
@@ -29,12 +30,22 @@ public final class ShulkerToolkitNetworking {
     PayloadTypeRegistry.serverboundPlay()
         .register(PlayerPreferencesPayload.TYPE, PlayerPreferencesPayload.CODEC);
     PayloadTypeRegistry.serverboundPlay()
+        .register(TradeOptionPayload.TYPE, TradeOptionPayload.CODEC);
+    PayloadTypeRegistry.serverboundPlay()
         .register(SelectStoredItemPayload.TYPE, SelectStoredItemPayload.CODEC);
     PayloadTypeRegistry.serverboundPlay()
         .register(ControlSchemePayload.TYPE, ControlSchemePayload.CODEC);
     PayloadTypeRegistry.serverboundPlay().register(TakeOutPayload.TYPE, TakeOutPayload.CODEC);
     PayloadTypeRegistry.serverboundPlay()
         .register(PinnedWindowClickPayload.TYPE, PinnedWindowClickPayload.CODEC);
+    PayloadTypeRegistry.serverboundPlay()
+        .register(EnderPickPayload.RULE, EnderPickPayload.RULE_CODEC);
+    PayloadTypeRegistry.serverboundPlay()
+        .register(EnderPickPayload.WINDOW, EnderPickPayload.WINDOW_CODEC);
+    PayloadTypeRegistry.clientboundPlay()
+        .register(EnderPickPayload.RULE, EnderPickPayload.RULE_CODEC);
+    PayloadTypeRegistry.clientboundPlay()
+        .register(EnderPickPayload.WINDOW, EnderPickPayload.WINDOW_CODEC);
     PayloadTypeRegistry.clientboundPlay()
         .register(ServerPolicyPayload.TYPE, ServerPolicyPayload.CODEC);
     PayloadTypeRegistry.clientboundPlay()
@@ -46,6 +57,11 @@ public final class ShulkerToolkitNetworking {
         (payload, context) ->
             ServerPlayerSessions.updatePreferences(
                 context.player().getUUID(), payload.preferences()));
+
+    ServerPlayNetworking.registerGlobalReceiver(
+        TradeOptionPayload.TYPE,
+        (payload, context) ->
+            ServerPlayerSessions.updateTradeOption(context.player().getUUID(), payload.enabled()));
 
     ServerPlayNetworking.registerGlobalReceiver(
         SelectStoredItemPayload.TYPE,
@@ -70,6 +86,21 @@ public final class ShulkerToolkitNetworking {
         PinnedWindowClickPayload.TYPE,
         (payload, context) -> PinnedWindowClicks.handle(context.player(), payload));
 
+    ServerPlayNetworking.registerGlobalReceiver(
+        EnderPickPayload.RULE,
+        (payload, context) ->
+            ServerPlayerSessions.updatePickaxeOption(context.player().getUUID(), payload.flag()));
+
+    ServerPlayNetworking.registerGlobalReceiver(
+        EnderPickPayload.WINDOW,
+        (payload, context) -> {
+          if (payload.flag()) {
+            EnderPickRule.openWindow(context.player(), payload.opening());
+          } else {
+            EnderPickRule.closeWindow(context.player());
+          }
+        });
+
     ServerPlayConnectionEvents.JOIN.register(
         (handler, sender, server) -> {
           ServerPolicy policy =
@@ -77,6 +108,9 @@ public final class ShulkerToolkitNetworking {
                   handler.player.getUUID(), server.isSingleplayerOwner(handler.player.nameAndId()));
           if (ServerPlayNetworking.canSend(handler.player, ServerPolicyPayload.TYPE)) {
             sender.sendPacket(new ServerPolicyPayload(policy));
+          }
+          if (ServerPlayNetworking.canSend(handler.player, EnderPickPayload.RULE)) {
+            sender.sendPacket(EnderPickPayload.rule(policy.requireSilkTouchPickaxe()));
           }
           EnderChestSync.sendContents(handler.player);
         });
@@ -87,7 +121,10 @@ public final class ShulkerToolkitNetworking {
         });
     ServerTickEvents.END_SERVER_TICK.register(server -> EnderChestSync.sendChanged());
     ServerPlayerEvents.AFTER_RESPAWN.register(
-        (oldPlayer, newPlayer, alive) -> EnderChestSync.sendContents(newPlayer));
+        (oldPlayer, newPlayer, alive) -> {
+          EnderPickRule.closeWindow(newPlayer);
+          EnderChestSync.sendContents(newPlayer);
+        });
     ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
         (player, origin, destination) -> EnderChestSync.sendContents(player));
   }

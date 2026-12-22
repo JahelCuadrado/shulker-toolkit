@@ -33,7 +33,7 @@ final class CyclingControl<T> extends OptionControl<T> {
   }
 
   @Override
-  public Component description() {
+  protected Component ownDescription() {
     return valueDescription.apply(get());
   }
 

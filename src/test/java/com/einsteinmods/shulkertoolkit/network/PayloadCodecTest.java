@@ -25,6 +25,8 @@ class PayloadCodecTest {
   private static final int UNKNOWN_PICK_MODE_ID = 99;
   private static final int SELECTED_MENU_SLOT = 40;
   private static final int SELECTED_BOX_SLOT = 26;
+  private static final int SERVER_POLICY_BYTES = 9;
+  private static final int ENDER_OPENING = 300;
 
   /** Item stack codecs need the vanilla registries. */
   @BeforeAll
@@ -161,5 +163,28 @@ class PayloadCodecTest {
         roundTrip(EnderSlotPayload.CODEC, new EnderSlotPayload(SELECTED_BOX_SLOT, ItemStack.EMPTY));
     assertEquals(SELECTED_BOX_SLOT, slot.slot());
     assertTrue(slot.item().isEmpty());
+  }
+
+  @Test
+  void pickaxeRuleMessagesKeepTypeFlagAndOpening() {
+    for (boolean flag : new boolean[] {false, true}) {
+      EnderPickPayload rule = EnderPickPayload.rule(flag);
+      EnderPickPayload window = EnderPickPayload.window(flag, ENDER_OPENING);
+
+      assertEquals(rule, roundTrip(EnderPickPayload.RULE_CODEC, rule));
+      assertEquals(window, roundTrip(EnderPickPayload.WINDOW_CODEC, window));
+    }
+  }
+
+  /** 1.3.0 reads exactly nine flags: the pickaxe rule must not add a tenth to the policy. */
+  @Test
+  void serverPolicyKeepsTheWireFormatOfOlderVersions() {
+    RegistryFriendlyByteBuf buffer = buffer();
+    ServerPolicyPayload.CODEC.encode(
+        buffer,
+        new ServerPolicyPayload(
+            new ServerPolicy(true, true, true, true, true, true, true, true, true, true)));
+
+    assertEquals(SERVER_POLICY_BYTES, buffer.readableBytes());
   }
 }

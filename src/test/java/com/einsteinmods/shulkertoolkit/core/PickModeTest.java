@@ -17,7 +17,8 @@ class PickModeTest {
   @Test
   void nextCyclesThroughEveryMode() {
     assertEquals(PickMode.FULL_STACK, PickMode.SINGLE_ITEM.next());
-    assertEquals(PickMode.SINGLE_ITEM, PickMode.FULL_STACK.next());
+    assertEquals(PickMode.OFF, PickMode.FULL_STACK.next());
+    assertEquals(PickMode.SINGLE_ITEM, PickMode.OFF.next());
   }
 
   @Test

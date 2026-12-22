@@ -42,12 +42,14 @@ public record ClientSettingsFile(
     @Nullable Boolean itemStorageIndicator,
     @Nullable Boolean overrideItemStorageBar,
     @Nullable Boolean craftFromBoxes,
+    @Nullable Boolean tradeFromBoxes,
     @Nullable CraftDepth craftDepth,
     @Nullable Boolean pinnedWindows,
     @Nullable Boolean pinnedWindowSounds,
     @Nullable Integer maxPinnedWindows,
     @Nullable Boolean showEmptyBoxes,
-    @Nullable Boolean windowButtons) {
+    @Nullable Boolean windowButtons,
+    @Nullable Boolean requireSilkTouchPickaxe) {
   public static final int CURRENT_SCHEMA_VERSION = 5;
   public static final String FILE_NAME = "shulkertoolkit.json";
 
@@ -76,12 +78,14 @@ public record ClientSettingsFile(
         null,
         null,
         preferences.craftFromBoxes(),
+        preferences.tradeFromBoxes(),
         preferences.craftDepth(),
         preferences.pinnedWindows(),
         preferences.pinnedWindowSounds(),
         preferences.maxPinnedWindows(),
         preferences.showEmptyBoxes(),
-        preferences.windowButtons());
+        preferences.windowButtons(),
+        preferences.requireSilkTouchPickaxe());
   }
 
   public ClientPreferences toPreferences() {
@@ -105,12 +109,16 @@ public record ClientSettingsFile(
         orDefault(pickupOverflowToBoxes, defaults.pickupOverflowToBoxes()),
         orDefault(pickupDirectToBox, defaults.pickupDirectToBox()),
         orDefault(craftFromBoxes, defaults.craftFromBoxes()),
+        // Files from before the option: whoever turned crafting from boxes off keeps trades
+        // vanilla.
+        orDefault(tradeFromBoxes, orDefault(craftFromBoxes, defaults.tradeFromBoxes())),
         orDefault(craftDepth, defaults.craftDepth()),
         orDefault(pinnedWindows, defaults.pinnedWindows()),
         orDefault(pinnedWindowSounds, defaults.pinnedWindowSounds()),
         maxPinnedWindows(defaults.maxPinnedWindows()),
         orDefault(showEmptyBoxes, defaults.showEmptyBoxes()),
-        orDefault(windowButtons, defaults.windowButtons()));
+        orDefault(windowButtons, defaults.windowButtons()),
+        orDefault(requireSilkTouchPickaxe, defaults.requireSilkTouchPickaxe()));
   }
 
   /** Version 2 kept the two parts apart; a missing part takes its part of the default. */

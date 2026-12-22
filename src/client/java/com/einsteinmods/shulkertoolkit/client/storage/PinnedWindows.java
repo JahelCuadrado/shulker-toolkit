@@ -67,12 +67,13 @@ import org.jspecify.annotations.Nullable;
  * player's inventory). An item with its window open shows no tooltip view: its selection and right
  * clicks work through the window (every ender chest, with an ender window: they all show the same
  * contents), and those contents open once: a second ender window, or one over the ender chest's own
- * menu, shows a short notice instead, a frame check while none shows. Clicks in a window,
- * Shift-clicks from the inventory into the last window used and number keys over a window slot each
- * send one {@link PinnedWindowClickPayload}; the server applies them and vanilla's menu sync shows
- * the result (no prediction). Every hook costs one check while nothing is pinned; with windows, a
- * frame resolves each window (a few comparisons per level) and draws it without allocating. Render
- * and client thread only.
+ * menu, shows a short notice instead, a frame check while none shows. While {@code EnderPickRule}
+ * is active, the first window through the ender chest needs and wears a pickaxe ({@link
+ * EnderWindowPass}). Clicks in a window, Shift-clicks from the inventory into the last window used
+ * and number keys over a window slot each send one {@link PinnedWindowClickPayload}; the server
+ * applies them and vanilla's menu sync shows the result (no prediction). Every hook costs one check
+ * while nothing is pinned; with windows, a frame resolves each window (a few comparisons per level)
+ * and draws it without allocating. Render and client thread only.
  */
 public final class PinnedWindows {
 
@@ -95,6 +96,9 @@ public final class PinnedWindows {
 
   private static final Component ALREADY_OPEN =
       Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".ender_chest_already_open");
+
+  private static final Component NEEDS_PICKAXE =
+      Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".ender_chest_needs_pickaxe");
 
   private static final Component SORT_TOOLTIP =
       Component.translatable("tooltip." + ShulkerToolkit.MOD_ID + ".window_sort");
@@ -159,6 +163,7 @@ public final class PinnedWindows {
   private static long pendingUntil;
 
   private static boolean noticeShown;
+  private static Component notice = ALREADY_OPEN;
   private static long noticeStart;
 
   private PinnedWindows() {}
@@ -337,7 +342,57 @@ public final class PinnedWindows {
 
   /** Whether the notice shows: a middle click found the ender menu already open. */
   static boolean isNoticeShown() {
-    return noticeShown;
+    return noticeShown && notice == ALREADY_OPEN;
+  }
+
+  /** Whether the notice shows that the ender chest needs a pickaxe with Silk Touch. */
+  static boolean isPickaxeNoticeShown() {
+    return noticeShown && notice == NEEDS_PICKAXE;
+  }
+
+  private static void showNotice(Component text) {
+    notice = text;
+    noticeShown = true;
+    noticeStart = Util.getMillis();
+  }
+
+  /**
+   * The server has no paid opening for the windows through the ender chest ({@code
+   * EnderPickPayload#WINDOW}): they close, with the notice when the pickaxe is what is missing. Not
+   * when the player has opened again since that {@code opening}.
+   */
+  public static void closeRefusedEnderWindows(boolean needsPickaxe, int opening) {
+    if (!EnderWindowPass.refused(opening)) {
+      return;
+    }
+    boolean closed = false;
+    for (int index = count - 1; index >= 0; index--) {
+      if (WINDOWS[index].throughEnderChest()) {
+        remove(index);
+        closed = true;
+      }
+    }
+    if (closed && needsPickaxe) {
+      showNotice(NEEDS_PICKAXE);
+    }
+  }
+
+  /** The server is gone or is another one, and the opening it remembered with it. */
+  public static void onServerChanged() {
+    EnderWindowPass.reset();
+  }
+
+  /** Ends the paid opening once no window passes through the ender chest any more. */
+  private static void endEnderPassIfUnused() {
+    if (!EnderWindowPass.isOpen()) {
+      return;
+    }
+    for (int index = 0; index < count; index++) {
+      if (WINDOWS[index].throughEnderChest()) {
+        return;
+      }
+    }
+    EnderWindowPass.closed();
   }
 
   private static boolean enabled() {
@@ -467,7 +522,7 @@ public final class PinnedWindows {
       return;
     }
     int y = Math.max(NOTICE_MARGIN, screenAccess.shulkertoolkit$topPos() - NOTICE_GAP);
-    graphics.centeredText(current.getFont(), ALREADY_OPEN, current.width / 2, y, NOTICE_COLOR);
+    graphics.centeredText(current.getFont(), notice, current.width / 2, y, NOTICE_COLOR);
   }
 
   /**
@@ -875,14 +930,18 @@ public final class PinnedWindows {
       }
     }
     if (kind == StorageKind.ENDER_CHEST && (EnderMenuScreen.shows(current) || locks(stack))) {
-      noticeShown = true;
-      noticeStart = Util.getMillis();
+      showNotice(ALREADY_OPEN);
       return true;
     }
     if (count >= StorageInput.preferences().maxPinnedWindows()) {
       return true;
     }
     PinnedWindow window = new PinnedWindow(path, stacks, depth);
+    boolean throughEnderChest = window.throughEnderChest();
+    if (throughEnderChest && !EnderWindowPass.allowsOpening(player)) {
+      showNotice(NEEDS_PICKAXE);
+      return true;
+    }
     if (!window.resolve(current.getMenu(), player)) {
       return false;
     }
@@ -895,6 +954,10 @@ public final class PinnedWindows {
       return true;
     }
     focused = count - 1;
+    if (throughEnderChest) {
+      // Only now: a window that did not fit costs nothing.
+      EnderWindowPass.opened(player);
+    }
     playOpenSound(kind, player);
     return true;
   }
@@ -1030,6 +1093,10 @@ public final class PinnedWindows {
       return;
     }
     StorageScreenHooks.sendControlScheme(player);
+    if (window.throughEnderChest()) {
+      // Paid already, unless it opened while the rule did not bind the player: it pays now.
+      EnderWindowPass.opened(player);
+    }
     if (ClientPlayNetworking.canSend(PinnedWindowClickPayload.TYPE)) {
       ClientPlayNetworking.send(
           new PinnedWindowClickPayload(
@@ -1092,8 +1159,11 @@ public final class PinnedWindows {
       PinnedWindowGestures.cancel();
     }
     System.arraycopy(WINDOWS, index + 1, WINDOWS, index, count - index - 1);
+    // Pins waiting for the next screen keep their root beside them.
+    System.arraycopy(PENDING_ROOTS, index + 1, PENDING_ROOTS, index, count - index - 1);
     count--;
     WINDOWS[count] = null;
+    endEnderPassIfUnused();
     if (focused == index) {
       focused = NONE;
     } else if (focused > index) {
@@ -1114,6 +1184,7 @@ public final class PinnedWindows {
     noticeShown = false;
     Arrays.fill(WINDOWS, null);
     count = 0;
+    endEnderPassIfUnused();
     focused = NONE;
     hoveredWindow = NONE;
     hoveredCell = PinnedWindow.NO_CELL;

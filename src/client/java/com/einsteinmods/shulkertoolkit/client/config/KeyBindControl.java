@@ -34,7 +34,7 @@ final class KeyBindControl extends OptionControl<InputConstants.Key> {
   }
 
   @Override
-  public Component description() {
+  protected Component ownDescription() {
     return description;
   }
 

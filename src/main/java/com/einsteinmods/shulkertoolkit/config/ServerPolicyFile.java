@@ -6,7 +6,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * On-disk shape of {@code config/shulkertoolkit-server.json} (every server; never applied to the
  * singleplayer/LAN host). A missing flag (Gson reads it as null) means allowed, so a file written
- * by an older version keeps new features on.
+ * by an older version keeps new features on; {@code requireSilkTouchPickaxe} is a restriction, so
+ * missing means off.
  */
 public record ServerPolicyFile(
     int schemaVersion,
@@ -18,7 +19,8 @@ public record ServerPolicyFile(
     @Nullable Boolean allowSingleItemMovement,
     @Nullable Boolean allowPickupIntoBoxes,
     @Nullable Boolean allowCraftFromBoxes,
-    @Nullable Boolean allowPinnedWindows) {
+    @Nullable Boolean allowPinnedWindows,
+    @Nullable Boolean requireSilkTouchPickaxe) {
   public static final int CURRENT_SCHEMA_VERSION = 1;
   public static final String FILE_NAME = "shulkertoolkit-server.json";
 
@@ -35,7 +37,8 @@ public record ServerPolicyFile(
         policy.allowSingleItemMovement(),
         policy.allowPickupIntoBoxes(),
         policy.allowCraftFromBoxes(),
-        policy.allowPinnedWindows());
+        policy.allowPinnedWindows(),
+        policy.requireSilkTouchPickaxe());
   }
 
   public ServerPolicy toPolicy() {
@@ -48,7 +51,8 @@ public record ServerPolicyFile(
         allowedUnlessFalse(allowSingleItemMovement),
         allowedUnlessFalse(allowPickupIntoBoxes),
         allowedUnlessFalse(allowCraftFromBoxes),
-        allowedUnlessFalse(allowPinnedWindows));
+        allowedUnlessFalse(allowPinnedWindows),
+        Boolean.TRUE.equals(requireSilkTouchPickaxe));
   }
 
   private static boolean allowedUnlessFalse(@Nullable Boolean flag) {

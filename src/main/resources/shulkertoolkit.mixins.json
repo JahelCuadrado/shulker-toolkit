@@ -10,6 +10,8 @@
     "ItemEntityMixin",
     "ItemStackAccessor",
     "LivingEntityMixin",
+    "MerchantContainerMixin",
+    "MerchantMenuMixin",
     "PlayerEnderChestContainerMixin",
     "ServerGamePacketListenerImplMixin",
     "ServerPlaceRecipeMixin",

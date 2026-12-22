@@ -5,6 +5,7 @@ import com.einsteinmods.shulkertoolkit.pick.WantedItem;
 import com.einsteinmods.shulkertoolkit.transfer.StorageKind;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -12,7 +13,8 @@ import org.jspecify.annotations.Nullable;
  * DepthStorage} source and item, with the count still owed back. Only what the mod took is here, so
  * what the player puts in the grid by hand goes back to the inventory as vanilla. Created on the
  * first take for a menu ({@link CraftLedgerHolder}); bounded by the grid (at most 9 slots, each
- * filled from a few sources). Server thread only.
+ * filled from a few sources). A merchant's payment slots use one too ({@link TradeFromBoxes}).
+ * Server thread only.
  */
 public final class CraftLedger {
   /** Grid slots of a crafting table: a single placement records at most this many sources. */
@@ -82,6 +84,30 @@ public final class CraftLedger {
       }
     }
     entries.add(new Entry(source, kind, item, count));
+  }
+
+  /**
+   * Settles what is in neither {@code first} nor {@code second} any more, the only slots this
+   * ledger's items can be in; entries taken last are settled first.
+   */
+  void limitTo(ItemStack first, ItemStack second) {
+    int inFirst = first.getCount();
+    int inSecond = second.getCount();
+    for (int index = 0; index < entries.size(); index++) {
+      Entry entry = entries.get(index);
+      int gone = entry.count;
+      if (gone > 0 && inFirst > 0 && entry.item.matches(first)) {
+        int there = Math.min(gone, inFirst);
+        inFirst -= there;
+        gone -= there;
+      }
+      if (gone > 0 && inSecond > 0 && entry.item.matches(second)) {
+        int there = Math.min(gone, inSecond);
+        inSecond -= there;
+        gone -= there;
+      }
+      entry.settle(gone);
+    }
   }
 
   /** Entries in the order they were taken. */

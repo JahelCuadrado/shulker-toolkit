@@ -5,7 +5,9 @@ import com.einsteinmods.shulkertoolkit.client.config.ClientSettingsFile;
 import com.einsteinmods.shulkertoolkit.config.JsonConfigFile;
 import com.einsteinmods.shulkertoolkit.core.CraftScope;
 import com.einsteinmods.shulkertoolkit.core.ServerPolicy;
+import com.einsteinmods.shulkertoolkit.network.EnderPickPayload;
 import com.einsteinmods.shulkertoolkit.network.PlayerPreferencesPayload;
+import com.einsteinmods.shulkertoolkit.network.TradeOptionPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import org.jspecify.annotations.Nullable;
 
@@ -18,6 +20,11 @@ public final class ClientShulkerState {
   private final JsonConfigFile<ClientSettingsFile> file;
   private ClientPreferences preferences;
   private @Nullable ServerPolicy serverPolicy;
+
+  /** Whether the server knows the pickaxe rule, and whether it forces it on this player. */
+  private boolean pickaxeRuleSupported;
+
+  private boolean pickaxeRuleForced;
 
   public ClientShulkerState(JsonConfigFile<ClientSettingsFile> file) {
     this.file = file;
@@ -33,15 +40,32 @@ public final class ClientShulkerState {
     preferences = newPreferences;
     file.save(ClientSettingsFile.from(preferences));
     sendPreferences();
+    sendPickaxeOption();
   }
 
+  /**
+   * First message of a server with the mod, on join. What the last one said of the pickaxe rule no
+   * longer holds: a proxy can switch servers without a disconnect. A server that knows the rule
+   * sends it right after ({@link #onPickaxePolicy}).
+   */
   public void onServerPolicy(ServerPolicy policy) {
     serverPolicy = policy;
+    pickaxeRuleSupported = false;
+    pickaxeRuleForced = false;
     sendPreferences();
+  }
+
+  /** The server knows the pickaxe rule and forces it or not; answers with the player's option. */
+  public void onPickaxePolicy(boolean required) {
+    pickaxeRuleSupported = true;
+    pickaxeRuleForced = required;
+    sendPickaxeOption();
   }
 
   public void onDisconnect() {
     serverPolicy = null;
+    pickaxeRuleSupported = false;
+    pickaxeRuleForced = false;
   }
 
   /** Policy of the current server, or null when not connected or the server has no mod. */
@@ -61,6 +85,20 @@ public final class ClientShulkerState {
 
   public boolean enderPreviewAllowed() {
     return serverPolicy != null && serverPolicy.allowEnderPreview();
+  }
+
+  /**
+   * Whether using the ender chest item needs a pickaxe with Silk Touch: the server forces it, or
+   * the player wants it and the server applies it. Same rule as the server's {@code
+   * ServerPlayerSessions#requiresPickaxe}.
+   */
+  public boolean silkTouchPickaxeRequired() {
+    return pickaxeRuleForced || (pickaxeRuleSupported && preferences.requireSilkTouchPickaxe());
+  }
+
+  /** Whether the current server forces the pickaxe rule, whatever the player's option. */
+  public boolean silkTouchPickaxeForced() {
+    return pickaxeRuleForced;
   }
 
   /** Dragging a container item over slots (needs transfer allowed too). */
@@ -106,9 +144,18 @@ public final class ClientShulkerState {
     return serverPolicy != null && serverPolicy.allowPinnedWindows();
   }
 
+  private void sendPickaxeOption() {
+    if (pickaxeRuleSupported && ClientPlayNetworking.canSend(EnderPickPayload.RULE)) {
+      ClientPlayNetworking.send(EnderPickPayload.rule(preferences.requireSilkTouchPickaxe()));
+    }
+  }
+
   private void sendPreferences() {
     if (serverPolicy != null && ClientPlayNetworking.canSend(PlayerPreferencesPayload.TYPE)) {
       ClientPlayNetworking.send(new PlayerPreferencesPayload(preferences.toPlayer()));
+    }
+    if (serverPolicy != null && ClientPlayNetworking.canSend(TradeOptionPayload.TYPE)) {
+      ClientPlayNetworking.send(new TradeOptionPayload(preferences.tradeFromBoxes()));
     }
   }
 }

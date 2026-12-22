@@ -3,9 +3,9 @@ package com.einsteinmods.shulkertoolkit.core;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * How deep crafting from boxes, the pick from boxes and Litematica's material list look besides the
- * loose inventory stacks: three levels in declaration order, each including the previous ones. The
- * ender chest counts only while an ender chest item is in the inventory.
+ * How deep crafting and trading from boxes, the pick from boxes and Litematica's material list look
+ * besides the loose inventory stacks: three levels in declaration order, each including the
+ * previous ones. The ender chest counts only while an ender chest item is in the inventory.
  *
  * <p>Saved settings store the constant name and the network the {@link #id()}, so both stay stable.
  * The four earlier levels (ids 1-4) read as the level that now holds their containers: their saved

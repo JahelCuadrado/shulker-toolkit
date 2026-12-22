@@ -80,7 +80,7 @@ final class PinnedWindowGestures {
     if (kind == null
         || !kind.allowModification(carried)
         || !TransferGate.allows(player)
-        || !TransferGate.allowsKind(player, kind)
+        || !TransferGate.allowsUse(player, kind)
         // The server refuses it there (it could move the window's own item): a plain click.
         || (kind == StorageKind.ENDER_CHEST && over.throughEnderChest())) {
       return false;

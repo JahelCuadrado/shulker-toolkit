@@ -7,6 +7,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
 /** On/off row drawn with a tick box on the right, as YACL's tick box controller. */
 final class TickBoxControl extends OptionControl<Boolean> {
@@ -14,6 +15,9 @@ final class TickBoxControl extends OptionControl<Boolean> {
   private static final int TICK_INSET = 2;
 
   private final Component description;
+
+  /** Description while locked: the reason, then the option's own; null when not locked. */
+  private @Nullable Component lockedDescription;
 
   TickBoxControl(
       Font font,
@@ -26,15 +30,28 @@ final class TickBoxControl extends OptionControl<Boolean> {
     this.description = description;
   }
 
+  /**
+   * Shows the option on and takes no input, with {@code reason} before its description: something
+   * else decides it. The player's own value stays in {@link #get}, so saving keeps it.
+   */
+  void lockOn(Component reason) {
+    lockedDescription = Component.empty().append(reason).append("\n\n").append(description);
+    lock();
+  }
+
+  private boolean ticked() {
+    return lockedDescription != null || get();
+  }
+
   @Override
-  public Component description() {
-    return description;
+  protected Component ownDescription() {
+    return lockedDescription == null ? description : lockedDescription;
   }
 
   /** Narrated only: the box shows the state. */
   @Override
   protected Component valueText() {
-    return CommonComponents.optionStatus(get());
+    return CommonComponents.optionStatus(ticked());
   }
 
   @Override
@@ -49,8 +66,8 @@ final class TickBoxControl extends OptionControl<Boolean> {
     int top = centerY() - BOX_SIZE / 2;
     int bottom = top + BOX_SIZE;
     graphics.outline(left + 1, top + 1, BOX_SIZE, BOX_SIZE, CONTROL_SHADOW_COLOR);
-    graphics.outline(left, top, BOX_SIZE, BOX_SIZE, TEXT_COLOR);
-    if (get()) {
+    graphics.outline(left, top, BOX_SIZE, BOX_SIZE, textColor());
+    if (ticked()) {
       int inset = TICK_INSET;
       graphics.fill(
           left + inset + 1,
@@ -58,7 +75,7 @@ final class TickBoxControl extends OptionControl<Boolean> {
           right - inset + 1,
           bottom - inset + 1,
           CONTROL_SHADOW_COLOR);
-      graphics.fill(left + inset, top + inset, right - inset, bottom - inset, TEXT_COLOR);
+      graphics.fill(left + inset, top + inset, right - inset, bottom - inset, textColor());
     }
   }
 

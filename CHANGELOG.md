@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0 — 2026-12-22
+
+- **Pay villagers from your boxes:** click a trade with a villager or wandering trader and the payment
+  comes out of your shulker boxes too. What you do not spend goes back to its box. Enchanted, renamed
+  or damaged items are never used as payment.
+- **Turn off what you don't use:** crafting, trading and middle-click pick each have their own switch.
+- **Ender chest needs Silk Touch** (new option, off by default): using your ender chest from the
+  inventory takes a pickaxe with Silk Touch on you, and opening its window wears the pickaxe like
+  mining one block. Servers can require it for everyone.
+- **Clearer settings:** options that have no effect because another one is off are greyed out and tell
+  you which one.
+
+If you play on a server with the mod, update both the client and the server to 1.4.0.
+
 ## 1.3.1 — 2026-12-22
 
 - **Fix:** spectators and dead players can no longer take, move or drop items through middle-click

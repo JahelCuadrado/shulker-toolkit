@@ -31,13 +31,58 @@ public final class ServerPlayerSessions {
 
   /** Records a joining player with default preferences and returns their policy. */
   public static ServerPolicy join(UUID playerId, boolean singleplayerOwner) {
-    ServerPolicy policy = PlayerPolicyResolver.forPlayer(singleplayerOwner, filePolicy);
-    SESSIONS.put(playerId, new PlayerSession(policy, PlayerPreferences.DEFAULTS, false));
+    return join(playerId, singleplayerOwner, filePolicy);
+  }
+
+  /**
+   * {@link #join(UUID, boolean)} under a given file policy (GameTests: {@link #start} would clear
+   * the sessions of tests running in parallel).
+   */
+  public static ServerPolicy join(
+      UUID playerId, boolean singleplayerOwner, ServerPolicy serverFilePolicy) {
+    ServerPolicy policy = PlayerPolicyResolver.forPlayer(singleplayerOwner, serverFilePolicy);
+    SESSIONS.put(
+        playerId,
+        new PlayerSession(policy, PlayerPreferences.DEFAULTS, false, null, false, false, 0));
     return policy;
   }
 
   public static void updatePreferences(UUID playerId, PlayerPreferences preferences) {
     SESSIONS.computeIfPresent(playerId, (id, session) -> session.withPreferences(preferences));
+  }
+
+  /** The player's own option to pay trades from boxes. */
+  public static void updateTradeOption(UUID playerId, boolean enabled) {
+    SESSIONS.computeIfPresent(playerId, (id, session) -> session.withTradeOption(enabled));
+  }
+
+  /** The player's own option to need a pickaxe for the ender chest item. */
+  public static void updatePickaxeOption(UUID playerId, boolean enabled) {
+    SESSIONS.computeIfPresent(playerId, (id, session) -> session.withPickaxeOption(enabled));
+  }
+
+  /** Whether the server or the player's option asks for the pickaxe; one map lookup. */
+  public static boolean requiresPickaxe(UUID playerId) {
+    PlayerSession session = SESSIONS.get(playerId);
+    return session == null
+        ? filePolicy.requireSilkTouchPickaxe()
+        : session.pickaxeOption() || session.policy().requireSilkTouchPickaxe();
+  }
+
+  /** Whether the player paid for the ender chest windows they have open. */
+  public static boolean enderWindowOpen(UUID playerId) {
+    PlayerSession session = SESSIONS.get(playerId);
+    return session != null && session.enderWindowOpen();
+  }
+
+  /** The client's number of its last ender chest opening; 0 before the first. */
+  public static int enderOpening(UUID playerId) {
+    PlayerSession session = SESSIONS.get(playerId);
+    return session == null ? 0 : session.enderOpening();
+  }
+
+  public static void setEnderWindow(UUID playerId, boolean open, int opening) {
+    SESSIONS.computeIfPresent(playerId, (id, session) -> session.withEnderWindow(open, opening));
   }
 
   public static void remove(UUID playerId) {

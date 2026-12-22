@@ -112,7 +112,7 @@ final class BoxIngredients {
   }
 
   /** {@link DepthStorage#entry} gives templates inside containers and loose ender chest stacks. */
-  private static WantedItem wantedFor(ItemInstance stored) {
+  static WantedItem wantedFor(ItemInstance stored) {
     if (stored instanceof ItemStackTemplate template) {
       return WantedItem.of(template);
     }

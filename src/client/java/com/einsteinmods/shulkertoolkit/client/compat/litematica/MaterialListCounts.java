@@ -73,7 +73,7 @@ public final class MaterialListCounts {
       return false;
     }
     CraftScope scope = scopeFor(player);
-    return scope != null && scope.readsEnderChest() && DepthStorage.carriesEnderChest(player);
+    return scope != null && scope.readsEnderChest() && DepthStorage.reachesEnderChest(player);
   }
 
   private static @Nullable CraftScope scopeFor(LocalPlayer player) {

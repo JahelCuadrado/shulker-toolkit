@@ -91,6 +91,13 @@ public final class StorageClicks {
     if (!transferAllowed) {
       return TriState.DEFAULT;
     }
+    StorageKind deciding = carriedKind != null ? carriedKind : clickedKind;
+    if (deciding == StorageKind.ENDER_CHEST
+        && TransferGate.allowsKind(player, deciding)
+        && !EnderPickRule.allowsUse(player)) {
+      restoreRefusedPrediction(player, action);
+      return TriState.DEFAULT;
+    }
     if (carriedKind != null) {
       // The held item decides: when it may not act (its option off, its own menu open, a stack),
       // the click stays vanilla, never the clicked item taking the held one in.
@@ -105,6 +112,21 @@ public final class StorageClicks {
           otherStackedOnMe(clickedKind, clicked, carried, slot, action, player, carriedAccess));
     }
     return TriState.DEFAULT;
+  }
+
+  /**
+   * Refused for want of a pickaxe: a client that still saw one has already moved the items in its
+   * own copy of the ender chest, which the menu sync does not cover, so the server sends it again.
+   * Only for the clicks that move items; a plain pickup predicts nothing there.
+   */
+  private static void restoreRefusedPrediction(Player player, ClickAction action) {
+    if (player instanceof ServerPlayer serverPlayer) {
+      ClickScheme scheme = StorageStates.of(player).controlScheme().effectiveScheme();
+      boolean primary = action == ClickAction.PRIMARY;
+      if (scheme.extracts(primary) || scheme.inserts(primary)) {
+        EnderChestSync.sendContents(serverPlayer);
+      }
+    }
   }
 
   /**

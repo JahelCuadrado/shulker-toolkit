@@ -2,6 +2,7 @@ package com.einsteinmods.shulkertoolkit.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.einsteinmods.shulkertoolkit.core.ServerPolicy;
 import java.io.IOException;
@@ -62,10 +63,27 @@ class ServerPolicyFileTest {
     assertFalse(file(directory).load().toPolicy().allowCraftFromBoxes());
   }
 
+  /** A restriction, unlike the {@code allow} flags: a file without it, or with null, is off. */
+  @Test
+  void silkTouchPickaxeIsRequiredOnlyWhenTrue(@TempDir Path directory) throws IOException {
+    Path path = directory.resolve(ServerPolicyFile.FILE_NAME);
+    Files.writeString(path, ENDER_PREVIEW_OFF_JSON, StandardCharsets.UTF_8);
+    assertFalse(file(directory).load().toPolicy().requireSilkTouchPickaxe());
+
+    Files.writeString(
+        path, "{\"schemaVersion\": 1, \"requireSilkTouchPickaxe\": null}", StandardCharsets.UTF_8);
+    assertFalse(file(directory).load().toPolicy().requireSilkTouchPickaxe());
+
+    Files.writeString(
+        path, "{\"schemaVersion\": 1, \"requireSilkTouchPickaxe\": true}", StandardCharsets.UTF_8);
+    assertTrue(file(directory).load().toPolicy().requireSilkTouchPickaxe());
+    assertTrue(file(directory).load().toPolicy().allowTransfer());
+  }
+
   @Test
   void savedPolicyLoadsBack(@TempDir Path directory) {
     ServerPolicy policy =
-        new ServerPolicy(false, true, false, true, false, true, true, true, false);
+        new ServerPolicy(false, true, false, true, false, true, true, true, false, true);
     file(directory).save(ServerPolicyFile.from(policy));
 
     assertEquals(policy, file(directory).load().toPolicy());
