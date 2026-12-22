@@ -473,6 +473,50 @@ public final class PinnedWindowClicksGameTest {
     helper.succeed();
   }
 
+  /** Vanilla {@code handleContainerClick}: spectators can open a chest, but move nothing in it. */
+  @GameTest
+  public void spectatorsMoveNothing(GameTestHelper helper) {
+    assertMovesNothing(
+        helper,
+        ShulkerFixtures.player(helper, GameType.SPECTATOR, PlayerPreferences.DEFAULTS),
+        "a spectator");
+    helper.succeed();
+  }
+
+  @GameTest
+  public void deadPlayersMoveNothing(GameTestHelper helper) {
+    ServerPlayer player =
+        ShulkerFixtures.player(helper, GameType.SURVIVAL, PlayerPreferences.DEFAULTS);
+    player.setHealth(0.0F);
+    assertMovesNothing(helper, player, "a dead player");
+    helper.succeed();
+  }
+
+  /** The chest was broken or is out of reach. */
+  @GameTest
+  public void aMenuNoLongerValidRefusesClicks(GameTestHelper helper) {
+    ServerPlayer player =
+        ShulkerFixtures.player(helper, GameType.SURVIVAL, PlayerPreferences.DEFAULTS);
+    player.containerMenu =
+        ChestMenu.threeRows(
+            CONTAINER_ID,
+            player.getInventory(),
+            new SimpleContainer(StorageKind.SHULKER_SLOTS) {
+              @Override
+              public boolean stillValid(Player user) {
+                return false;
+              }
+            });
+    player
+        .getInventory()
+        .setItem(BOX_INVENTORY_SLOT, ShulkerFixtures.box(new ItemStack(Items.DIRT, DIRT_COUNT)));
+
+    helper.assertFalse(click(player, PinnedAction.PICKUP, FIRST_SLOT, 0), "the click is refused");
+    helper.assertTrue(
+        ShulkerFixtures.countInBox(box(player), Items.DIRT) == DIRT_COUNT, "the box keeps it");
+    helper.succeed();
+  }
+
   /** A fake player has no mod channels, as a vanilla client. */
   @GameTest
   public void clientWithoutTheModIsRejected(GameTestHelper helper) {
@@ -594,6 +638,22 @@ public final class PinnedWindowClicksGameTest {
     public boolean mayPlace(ItemStack itemStack) {
       return refusesPickup;
     }
+  }
+
+  /** Taking, throwing and putting through a box's window, all refused. */
+  private static void assertMovesNothing(GameTestHelper helper, ServerPlayer player, String who) {
+    openChest(player);
+    ItemStack box = ShulkerFixtures.box(new ItemStack(Items.DIRT, DIRT_COUNT));
+    player.getInventory().setItem(BOX_INVENTORY_SLOT, box.copy());
+
+    helper.assertFalse(click(player, PinnedAction.PICKUP, FIRST_SLOT, 0), who + " takes");
+    helper.assertFalse(click(player, PinnedAction.THROW, FIRST_SLOT, 0), who + " throws");
+    player.containerMenu.setCarried(new ItemStack(Items.STONE, STONE_COUNT));
+    helper.assertFalse(click(player, PinnedAction.PICKUP, SECOND_SLOT, 0), who + " puts");
+
+    helper.assertTrue(ItemStack.matches(box(player), box), "the box stays as it was");
+    helper.assertTrue(
+        player.containerMenu.getCarried().getCount() == STONE_COUNT, "and so does the cursor");
   }
 
   private static Player playerWithBox(GameTestHelper helper, ItemStack box) {

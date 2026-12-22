@@ -96,6 +96,21 @@ public final class TakeOutRequestGameTest {
   }
 
   @GameTest
+  public void spectatorsAndDeadPlayersTakeNothing(GameTestHelper helper) {
+    ServerPlayer dead = playerWithStoneBox(helper, GameType.SURVIVAL);
+    dead.setHealth(0.0F);
+    for (ServerPlayer player : List.of(playerWithStoneBox(helper, GameType.SPECTATOR), dead)) {
+      List<ItemStack> before = ShulkerFixtures.snapshot(player);
+
+      ShulkerPick.TakeOutResult result = request(player, PlayerPreferences.DEFAULTS);
+
+      helper.assertFalse(result.succeeded(), "got " + result);
+      helper.assertTrue(ShulkerFixtures.unchanged(player, before), "nothing may move");
+    }
+    helper.succeed();
+  }
+
+  @GameTest
   public void payloadKeepsItemAndComponents(GameTestHelper helper) {
     ItemStack wanted = new ItemStack(Items.STONE);
     RegistryFriendlyByteBuf buffer =

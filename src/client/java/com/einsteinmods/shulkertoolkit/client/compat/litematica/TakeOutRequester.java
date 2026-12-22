@@ -53,11 +53,14 @@ final class TakeOutRequester {
    *
    * @return true when a request was sent or one is still awaiting the server's answer, so the
    *     caller should not move items itself meanwhile; false when the server cannot help (no mod,
-   *     pick forbidden, creative, already loose, or in no box)
+   *     pick forbidden, creative or spectator, already loose, or in no box)
    */
   boolean request(LocalPlayer player, ItemStack wanted) {
     CraftScope scope = state.pickScope();
-    if (wanted.isEmpty() || scope == null || player.hasInfiniteMaterials()) {
+    if (wanted.isEmpty()
+        || scope == null
+        || player.hasInfiniteMaterials()
+        || player.isSpectator()) {
       return false;
     }
     Inventory inventory = player.getInventory();

@@ -1035,6 +1035,10 @@ public final class PinnedWindows {
       int button,
       List<Integer> cells,
       LocalPlayer player) {
+    if (player.isSpectator()) {
+      // Looks only: the server refuses it.
+      return;
+    }
     StorageScreenHooks.sendControlScheme(player);
     if (ClientPlayNetworking.canSend(PinnedWindowClickPayload.TYPE)) {
       ClientPlayNetworking.send(

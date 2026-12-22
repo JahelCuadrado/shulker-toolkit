@@ -84,12 +84,16 @@ public final class ShulkerPick {
 
   /**
    * Pulls {@code picked} out of a container when {@code policy} allows picks, in the player's
-   * {@link PickMode} and depth. Creative (infinite materials) stays vanilla.
+   * {@link PickMode} and depth. Creative (infinite materials) stays vanilla; spectators and dead
+   * players move nothing, as in vanilla's menus.
    */
   public static TakeOutResult pickIfAllowed(
       ServerPlayer player, ItemStack picked, ServerPolicy policy, PlayerPreferences preferences) {
     CraftScope scope = scope(policy, preferences);
-    if (player.hasInfiniteMaterials() || scope == null) {
+    if (player.hasInfiniteMaterials()
+        || player.isSpectator()
+        || player.isDeadOrDying()
+        || scope == null) {
       return TakeOutResult.NOT_IN_ANY_BOX;
     }
     return takeOut(player, picked, preferences.pickMode(), scope);

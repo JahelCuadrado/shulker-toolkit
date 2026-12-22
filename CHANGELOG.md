@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1+26.4 — 2026-12-22
+
+- **Fix:** spectators and dead players can no longer take, move or drop items through middle-click
+  windows, or take items out of boxes through Litematica.
+
+The fix works on the server: if you run one with the mod, update it to 1.3.1+26.4.
+
 ## 1.3.0+26.4 — 2026-12-13
 
 - Runs on Minecraft 26.4, with the same features as 1.3.0 for 26.3.
